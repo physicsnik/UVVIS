@@ -1,0 +1,25 @@
+# Formaldehyde (HCHO) Absorption Cross Section (cm^2/molecule)
+# Source: Meller and Moortgat (2000), J. Geophys. Res. 105, 7089-7101
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+225.0    1.20e-21
+230.0    2.10e-21
+240.0    3.80e-21
+250.0    7.50e-21
+260.0    1.25e-20
+270.0    2.10e-20
+280.0    2.90e-20
+290.0    4.10e-20
+300.0    5.50e-20
+305.0    6.20e-20
+310.0    6.50e-20
+315.0    6.10e-20
+320.0    5.80e-20
+325.0    5.10e-20
+330.0    4.30e-20
+340.0    2.80e-20
+350.0    1.50e-20
+360.0    5.50e-21
+370.0    1.40e-21
+380.0    2.50e-22
+400.0    1.00e-23

@@ -1,0 +1,18 @@
+# Nitrous Oxide (N2O) Absorption Cross Section (cm^2/molecule)
+# Source: Selwyn et al. (1977), J. Chem. Phys. 67, 2423-2429
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    6.80e-20
+175.0    1.15e-19
+180.0    1.38e-19
+182.0    1.42e-19
+185.0    1.35e-19
+190.0    1.08e-19
+195.0    7.20e-20
+200.0    4.10e-20
+210.0    9.80e-21
+220.0    1.60e-21
+230.0    2.10e-22
+240.0    2.20e-23
+250.0    2.10e-24
+260.0    1.80e-25

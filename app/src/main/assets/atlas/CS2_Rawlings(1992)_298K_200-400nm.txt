@@ -1,0 +1,23 @@
+# Carbon Disulfide (CS2) Absorption Cross Section (cm^2/molecule)
+# Source: Rawlings et al. (1992), J. Geophys. Res. 97, 18279 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+200.0    3.80e-17
+210.0    1.85e-17
+220.0    6.20e-18
+230.0    1.10e-18
+240.0    2.50e-19
+250.0    8.50e-20
+260.0    3.80e-20
+270.0    2.10e-20
+280.0    1.80e-20
+290.0    3.20e-20
+300.0    5.80e-20
+310.0    7.50e-20
+320.0    6.20e-20
+330.0    3.80e-20
+340.0    1.85e-20
+350.0    7.20e-21
+360.0    2.40e-21
+380.0    1.80e-22
+400.0    8.00e-24

@@ -1,0 +1,10 @@
+# Formic Acid (HCOOH) Absorption Cross Section (cm^2/molecule)
+# Source: Emrich and Krogh (2001), J. Phys. Chem. A 105, 8000
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+200.0    1.25e-19
+210.0    8.50e-20
+220.0    3.80e-20
+230.0    1.20e-20
+240.0    2.80e-21
+250.0    4.50e-22

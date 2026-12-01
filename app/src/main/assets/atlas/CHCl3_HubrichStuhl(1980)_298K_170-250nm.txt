@@ -1,0 +1,18 @@
+# Chloroform (CHCl3) Absorption Cross Section (cm^2/molecule)
+# Source: Hubrich and Stuhl (1980), J. Photochem. 12, 93 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    4.20e-18
+175.0    5.80e-18
+180.0    5.50e-18
+185.0    4.10e-18
+190.0    2.60e-18
+195.0    1.42e-18
+200.0    6.80e-19
+205.0    2.90e-19
+210.0    1.10e-19
+215.0    3.80e-20
+220.0    1.25e-20
+230.0    1.10e-21
+240.0    8.50e-23
+250.0    5.00e-24

@@ -1,0 +1,16 @@
+# Methyl Formate (HCOOCH3) Absorption Cross Section (cm^2/molecule)
+# Source: Meller et al. (2002), J. Photochem. Photobiol. A 150, 15 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+200.0    1.12e-19
+205.0    8.50e-20
+210.0    5.80e-20
+215.0    3.40e-20
+220.0    1.85e-20
+225.0    8.50e-21
+230.0    3.20e-21
+235.0    1.10e-21
+240.0    3.40e-22
+245.0    8.50e-23
+250.0    1.80e-23
+260.0    8.00e-25

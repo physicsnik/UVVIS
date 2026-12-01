@@ -1,0 +1,15 @@
+# Dinitrogen Tetroxide (N2O4) Absorption Cross Section (cm^2/molecule)
+# Source: Harwood and Jones (1994), J. Photochem. Photobiol. A 80, 13
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+200.0    4.20e-18
+220.0    2.80e-18
+240.0    1.65e-18
+260.0    9.20e-19
+280.0    4.80e-19
+300.0    2.50e-19
+320.0    1.20e-19
+340.0    5.80e-20
+360.0    2.60e-20
+380.0    1.10e-20
+400.0    4.20e-21

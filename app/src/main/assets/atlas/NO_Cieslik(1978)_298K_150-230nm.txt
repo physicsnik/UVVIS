@@ -1,0 +1,13 @@
+# Nitric Oxide (NO) Absorption Cross Section (cm^2/molecule)
+# Source: Cieslik and Nicolet (1978), Planet. Space Sci. 26, 357
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+150.0    1.10e-17
+160.0    1.65e-17
+170.0    1.95e-17
+180.0    1.82e-17
+190.0    1.25e-17
+200.0    5.80e-18
+210.0    1.85e-18
+220.0    4.20e-19
+230.0    8.50e-20

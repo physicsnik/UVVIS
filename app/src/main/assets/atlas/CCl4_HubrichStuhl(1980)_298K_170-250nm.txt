@@ -1,0 +1,14 @@
+# Carbon Tetrachloride (CCl4) Absorption Cross Section (cm^2/molecule)
+# Source: Hubrich and Stuhl (1980), J. Photochem. 12, 93-107 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    8.50e-18
+175.0    1.15e-17
+180.0    1.08e-17
+190.0    5.20e-18
+200.0    1.12e-18
+210.0    1.85e-19
+220.0    2.10e-20
+230.0    1.60e-21
+240.0    8.50e-23
+250.0    3.20e-24

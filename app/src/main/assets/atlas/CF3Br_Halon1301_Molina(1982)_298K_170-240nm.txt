@@ -1,0 +1,12 @@
+# Halon 1301 (CF3Br) Absorption Cross Section (cm^2/molecule)
+# Source: Molina et al. (1982), J. Phys. Chem. 86, 2672
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    1.85e-19
+180.0    3.80e-19
+190.0    5.20e-19
+200.0    4.80e-19
+210.0    2.80e-19
+220.0    9.50e-20
+230.0    2.10e-20
+240.0    3.20e-21

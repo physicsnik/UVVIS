@@ -1,0 +1,25 @@
+# Hydrogen Sulfide (H2S) Absorption Cross Section (cm^2/molecule)
+# Source: C. Y. R. Wu and F. Z. Chen, J. Chem. Phys. 109, 2226-2231 (1998) (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+160.0    1.80e-17
+165.0    3.20e-17
+170.0    4.80e-17
+175.0    5.80e-17
+180.0    6.20e-18
+185.0    5.50e-18
+190.0    4.20e-18
+195.0    3.40e-18
+200.0    3.00e-18
+205.0    2.20e-18
+210.0    1.42e-18
+215.0    7.80e-19
+220.0    3.80e-19
+225.0    1.85e-19
+230.0    8.50e-20
+235.0    3.80e-20
+240.0    1.60e-20
+245.0    6.50e-21
+250.0    2.40e-21
+255.0    8.50e-22
+260.0    2.80e-22

@@ -1,0 +1,19 @@
+# Tetrachloroethylene (C2Cl4) Absorption Cross Section (cm^2/molecule)
+# Source: Url et al. (1981), Chem. Phys. Lett. 80, 311 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+190.0    1.85e-17
+195.0    2.80e-17
+200.0    3.40e-17
+205.0    3.10e-17
+210.0    2.45e-17
+215.0    1.68e-17
+220.0    1.05e-17
+225.0    6.20e-18
+230.0    3.40e-18
+235.0    1.75e-18
+240.0    8.50e-19
+245.0    3.80e-19
+250.0    1.50e-19
+255.0    5.20e-20
+260.0    1.80e-20

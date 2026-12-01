@@ -1,0 +1,13 @@
+# Methane (CH4) Absorption Cross Section (cm^2/molecule)
+# Source: Mouton et al. (1995), J. Photochem. Photobiol. A 90, 1 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+120.0    1.85e-17
+125.0    1.62e-17
+130.0    1.25e-17
+135.0    6.80e-18
+140.0    2.40e-18
+145.0    5.20e-19
+150.0    8.50e-20
+155.0    9.20e-21
+160.0    4.50e-22

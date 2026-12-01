@@ -1,0 +1,15 @@
+# Benzene (C6H6) Absorption Cross Section (cm^2/molecule)
+# Source: Fally et al. (2009), J. Quant. Spectrosc. Radiat. Transfer 110, 766-782 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+230.0    1.20e-20
+235.0    2.80e-20
+240.0    5.50e-20
+245.0    9.80e-20
+250.0    1.45e-19
+254.0    1.80e-19
+260.0    1.25e-19
+265.0    6.50e-20
+270.0    2.10e-20
+275.0    5.80e-21
+280.0    1.10e-21

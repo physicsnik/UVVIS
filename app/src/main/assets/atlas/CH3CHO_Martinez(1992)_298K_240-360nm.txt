@@ -1,0 +1,21 @@
+# Acetaldehyde (CH3CHO) Absorption Cross Section (cm^2/molecule)
+# Source: Martinez et al. (1992), Atmos. Environ. 26A, 785
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+240.0    1.20e-21
+250.0    4.80e-21
+260.0    1.25e-20
+270.0    2.60e-20
+280.0    4.10e-20
+290.0    4.80e-20
+295.0    4.85e-20
+300.0    4.30e-20
+305.0    3.40e-20
+310.0    2.40e-20
+315.0    1.50e-20
+320.0    8.50e-21
+325.0    4.10e-21
+330.0    1.80e-21
+340.0    3.20e-22
+350.0    4.50e-23
+360.0    5.00e-24

@@ -1,0 +1,1557 @@
+package ch.psi.uvvis.ui
+
+import android.content.Intent
+import android.graphics.Paint
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import ch.psi.uvvis.MainViewModel
+import ch.psi.uvvis.SortOrder
+import ch.psi.uvvis.data.PointEntity
+import ch.psi.uvvis.data.SpectrumEntity
+import ch.psi.uvvis.data.SpectrumWithPoints
+import kotlin.math.log10
+import kotlin.math.pow
+
+private const val ATLAS_URL = "https://uvvis.mpch-mainz.gwdg.de/uvvis/"
+
+private val OVERLAY_COLORS = listOf(
+    Color(0xFF1E88E5), // Vibrant Blue
+    Color(0xFFFF6D00), // Vibrant Orange / Coral
+    Color(0xFF8E24AA), // Vibrant Purple / Violet
+    Color(0xFF00C853), // Vibrant Emerald Green
+    Color(0xFFD81B60), // Vibrant Magenta
+    Color(0xFF00ACC1)  // Vibrant Cyan
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AtlasApp(vm: MainViewModel) {
+    val spectra by vm.spectra.collectAsState()
+    val count by vm.count.collectAsState()
+    val selectedId by vm.selectedId.collectAsState()
+    val selectedSpectrum by vm.selectedSpectrum.collectAsState()
+    val points by vm.points.collectAsState()
+    val msg by vm.message.collectAsState()
+    val isLoading by vm.isLoading.collectAsState()
+
+    val selectedMultiIds by vm.selectedMultiIds.collectAsState()
+    val overlayList by vm.overlaySpectraWithPoints.collectAsState()
+    var showOverlayDialog by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        vm.importFiles(uris)
+    }
+
+    androidx.activity.compose.BackHandler(enabled = selectedId != null) {
+        vm.selectedId.value = null
+    }
+
+    var showMenu by remember { mutableStateOf(false) }
+    var showDeleteAllDialog by remember { mutableStateOf(false) }
+
+    val tealPrimary = Color(0xFF006A65)
+    val lightSurface = Color(0xFFF7FAF9)
+
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = tealPrimary,
+            secondary = Color(0xFF4A635F),
+            surface = lightSurface,
+            surfaceContainer = Color(0xFFEBEFF0)
+        )
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = if (selectedSpectrum != null) selectedSpectrum!!.formula else "UVVis Spec",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (selectedSpectrum != null) selectedSpectrum!!.sourceFile else "$count offline spectra",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        if (selectedId != null) {
+                            IconButton(onClick = { vm.selectedId.value = null }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to list")
+                            }
+                        }
+                    },
+                    actions = {
+                        if (selectedId == null) {
+                            IconButton(onClick = { picker.launch(arrayOf("text/plain", "text/csv", "application/octet-stream", "*/*")) }) {
+                                Icon(Icons.Default.FileOpen, contentDescription = "Import spectra files")
+                            }
+                            IconButton(onClick = { vm.loadSampleData() }) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Reload Offline Atlas")
+                            }
+                            IconButton(onClick = { showMenu = true }) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "Options")
+                            }
+                            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Show All Offline Spectra ($count)") },
+                                    leadingIcon = { Icon(Icons.Default.FormatListNumbered, null) },
+                                    onClick = {
+                                        showMenu = false
+                                        vm.query.value = ""
+                                        vm.minNm.value = ""
+                                        vm.maxNm.value = ""
+                                        vm.onlyFavorites.value = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Open MPI-Mainz Atlas Website") },
+                                    leadingIcon = { Icon(Icons.Default.Public, null) },
+                                    onClick = {
+                                        showMenu = false
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ATLAS_URL)))
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Reload Complete Offline Database") },
+                                    leadingIcon = { Icon(Icons.Default.Download, null) },
+                                    onClick = {
+                                        showMenu = false
+                                        vm.loadSampleData()
+                                    }
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Clear All Spectra") },
+                                    leadingIcon = { Icon(Icons.Default.DeleteForever, null, tint = MaterialTheme.colorScheme.error) },
+                                    onClick = {
+                                        showMenu = false
+                                        showDeleteAllDialog = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+                if (selectedId == null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 14.dp)
+                    ) {
+                        SearchPanel(vm)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        SpectrumList(
+                            items = spectra,
+                            vm = vm,
+                            onImportClick = { picker.launch(arrayOf("text/plain", "text/csv", "application/octet-stream", "*/*")) }
+                        )
+                    }
+
+                    if (selectedMultiIds.isNotEmpty()) {
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(16.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            tonalElevation = 6.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "${selectedMultiIds.size} selected",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Button(
+                                    onClick = { showOverlayDialog = true }
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.ShowChart, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Compare Overlay")
+                                }
+                                IconButton(onClick = { vm.clearMultiSelect() }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear selection")
+                                }
+                            }
+                        }
+                    }
+                } else if (selectedSpectrum != null) {
+                    SpectrumDetailScreen(
+                        spectrum = selectedSpectrum!!,
+                        points = points,
+                        vm = vm,
+                        onBack = { vm.selectedId.value = null }
+                    )
+                }
+
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+            }
+        }
+
+        if (msg != null) {
+            AlertDialog(
+                onDismissRequest = { vm.message.value = null },
+                title = { Text("UV/Vis Atlas") },
+                text = { Text(msg!!) },
+                confirmButton = {
+                    TextButton(onClick = { vm.message.value = null }) {
+                        Text("OK")
+                    }
+                }
+            )
+        }
+
+        if (showDeleteAllDialog) {
+            AlertDialog(
+                onDismissRequest = { showDeleteAllDialog = false },
+                title = { Text("Clear All Offline Spectra?") },
+                text = { Text("This will delete all spectra in local storage. You can reload the database anytime.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showDeleteAllDialog = false
+                            vm.deleteAll()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("Delete All")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteAllDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+
+        if (showOverlayDialog && overlayList.isNotEmpty()) {
+            OverlaySpectrumDialog(
+                overlayList = overlayList,
+                vm = vm,
+                onDismiss = { showOverlayDialog = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchPanel(vm: MainViewModel) {
+    val q by vm.query.collectAsState()
+    val min by vm.minNm.collectAsState()
+    val max by vm.maxNm.collectAsState()
+    val sort by vm.sortBy.collectAsState()
+    val favs by vm.onlyFavorites.collectAsState()
+
+    var showSortMenu by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = q,
+            onValueChange = { vm.query.value = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Search by formula, species, CAS, author...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (q.isNotEmpty()) {
+                    IconButton(onClick = { vm.query.value = "" }) {
+                        Icon(Icons.Default.Clear, contentDescription = "Clear search")
+                    }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = min,
+                onValueChange = { vm.minNm.value = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Min nm") },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp)
+            )
+
+            OutlinedTextField(
+                value = max,
+                onValueChange = { vm.maxNm.value = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Max nm") },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp)
+            )
+
+            Box {
+                OutlinedButton(
+                    onClick = { showSortMenu = true },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        when (sort) {
+                            SortOrder.FORMULA -> "Formula"
+                            SortOrder.WAVELENGTH -> "λ Range"
+                            SortOrder.TEMP -> "Temp K"
+                            SortOrder.DATE -> "Date"
+                        }
+                    )
+                }
+
+                DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                    DropdownMenuItem(text = { Text("Sort by Formula") }, onClick = { vm.sortBy.value = SortOrder.FORMULA; showSortMenu = false })
+                    DropdownMenuItem(text = { Text("Sort by Min Wavelength") }, onClick = { vm.sortBy.value = SortOrder.WAVELENGTH; showSortMenu = false })
+                    DropdownMenuItem(text = { Text("Sort by Temperature") }, onClick = { vm.sortBy.value = SortOrder.TEMP; showSortMenu = false })
+                }
+            }
+        }
+
+        // Quick Band Filter Chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = favs,
+                onClick = { vm.onlyFavorites.value = !favs },
+                label = { Text("Favorites") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (favs) Icons.Default.Star else Icons.Default.StarBorder,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = if (favs) Color(0xFFFFB800) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            )
+
+            FilterChip(
+                selected = min == "100" && max == "280",
+                onClick = {
+                    if (min == "100" && max == "280") {
+                        vm.minNm.value = ""
+                        vm.maxNm.value = ""
+                    } else {
+                        vm.minNm.value = "100"
+                        vm.maxNm.value = "280"
+                    }
+                },
+                label = { Text("UV-C (100–280nm)") }
+            )
+
+            FilterChip(
+                selected = min == "280" && max == "315",
+                onClick = {
+                    if (min == "280" && max == "315") {
+                        vm.minNm.value = ""
+                        vm.maxNm.value = ""
+                    } else {
+                        vm.minNm.value = "280"
+                        vm.maxNm.value = "315"
+                    }
+                },
+                label = { Text("UV-B (280–315nm)") }
+            )
+
+            FilterChip(
+                selected = min == "315" && max == "400",
+                onClick = {
+                    if (min == "315" && max == "400") {
+                        vm.minNm.value = ""
+                        vm.maxNm.value = ""
+                    } else {
+                        vm.minNm.value = "315"
+                        vm.maxNm.value = "400"
+                    }
+                },
+                label = { Text("UV-A (315–400nm)") }
+            )
+
+            FilterChip(
+                selected = min == "400" && max == "700",
+                onClick = {
+                    if (min == "400" && max == "700") {
+                        vm.minNm.value = ""
+                        vm.maxNm.value = ""
+                    } else {
+                        vm.minNm.value = "400"
+                        vm.maxNm.value = "700"
+                    }
+                },
+                label = { Text("Visible (400–700nm)") }
+            )
+
+            if (min.isNotEmpty() || max.isNotEmpty()) {
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        vm.minNm.value = ""
+                        vm.maxNm.value = ""
+                    },
+                    label = { Text("Reset Range") },
+                    leadingIcon = { Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpectrumList(
+    items: List<SpectrumEntity>,
+    vm: MainViewModel,
+    onImportClick: () -> Unit
+) {
+    val context = LocalContext.current
+    if (items.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Science,
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp),
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                )
+                Text(
+                    text = "No matching spectra found",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Try adjusting search filters, or search the official online atlas:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ATLAS_URL)))
+                    }
+                ) {
+                    Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Search MPI-Mainz Website")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onImportClick) {
+                        Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Import Files")
+                    }
+                    OutlinedButton(onClick = { vm.loadSampleData() }) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Reload Atlas")
+                    }
+                }
+            }
+        }
+    } else {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 80.dp)
+        ) {
+            items(items, key = { it.id }) { spectrum ->
+                SpectrumCard(spectrum = spectrum, vm = vm)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpectrumCard(spectrum: SpectrumEntity, vm: MainViewModel) {
+    val selectedMultiIds by vm.selectedMultiIds.collectAsState()
+    val isMultiSelected = selectedMultiIds.contains(spectrum.id)
+
+    Card(
+        onClick = { vm.selectedId.value = spectrum.id },
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = isMultiSelected,
+                onCheckedChange = { vm.toggleMultiSelect(spectrum.id) }
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = spectrum.formula,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (spectrum.speciesName.isNotBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "(${spectrum.speciesName})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+
+                val metaList = listOfNotNull(
+                    spectrum.cas.takeIf { it.isNotBlank() }?.let { "CAS $it" },
+                    spectrum.authorYear.takeIf { it.isNotBlank() },
+                    spectrum.temperatureK?.let { "${it.toInt()} K" },
+                    "${fmt(spectrum.wavelengthMinNm)}–${fmt(spectrum.wavelengthMaxNm)} nm"
+                )
+
+                Text(
+                    text = metaList.joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "${spectrum.pointCount} data points",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            IconButton(onClick = { vm.toggleFavorite(spectrum.id) }) {
+                Icon(
+                    imageVector = if (spectrum.favorite) Icons.Default.Star else Icons.Default.StarBorder,
+                    contentDescription = "Favorite",
+                    tint = if (spectrum.favorite) Color(0xFFFFB800) else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SpectrumDetailScreen(
+    spectrum: SpectrumEntity,
+    points: List<PointEntity>,
+    vm: MainViewModel,
+    onBack: () -> Unit
+) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    val peakPoint = remember(points) { points.maxByOrNull { it.value } }
+
+    val estimatedJ = remember(points) {
+        if (points.isEmpty()) null
+        else {
+            val step = if (points.size > 1) points[1].wavelengthNm - points[0].wavelengthNm else 1.0
+            points.sumOf { p ->
+                val flux = estimateActinicFlux(p.wavelengthNm)
+                p.value * flux * step
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(12.dp)
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = spectrum.formula,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (spectrum.speciesName.isNotBlank()) {
+                            Text(
+                                text = spectrum.speciesName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                        if (spectrum.cas.isNotBlank()) {
+                            Text(
+                                text = "CAS Registry: ${spectrum.cas}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+
+                    IconButton(onClick = { vm.toggleFavorite(spectrum.id) }) {
+                        Icon(
+                            imageVector = if (spectrum.favorite) Icons.Default.Star else Icons.Default.StarBorder,
+                            contentDescription = "Favorite",
+                            tint = if (spectrum.favorite) Color(0xFFFFB800) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    IconButton(onClick = { showEditDialog = true }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit metadata")
+                    }
+
+                    IconButton(onClick = {
+                        val csvData = vm.exportCsv(spectrum, points)
+                        val sendIntent = Intent().apply {
+                            action = Intent.ACTION_SEND
+                            putExtra(Intent.EXTRA_TEXT, csvData)
+                            type = "text/plain"
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "Export Spectrum CSV"))
+                    }) {
+                        Icon(Icons.Default.Share, contentDescription = "Share CSV")
+                    }
+
+                    IconButton(onClick = { showDeleteDialog = true }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+
+                val metaDetails = listOfNotNull(
+                    spectrum.authorYear.takeIf { it.isNotBlank() }?.let { "Author: $it" },
+                    spectrum.temperatureK?.let { "Temp: $it K" },
+                    "Range: ${fmt(spectrum.wavelengthMinNm)}–${fmt(spectrum.wavelengthMaxNm)} nm",
+                    "${spectrum.pointCount} points"
+                )
+
+                Text(
+                    text = metaDetails.joinToString("  •  "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (peakPoint != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Peak: λ_max = ${fmt(peakPoint.wavelengthNm)} nm   σ_max = ${"%.3e".format(peakPoint.value)} cm²/mol",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                if (estimatedJ != null && estimatedJ > 1e-12) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Est. Tropospheric Photolysis J ≈ ${"%.2e".format(estimatedJ)} s⁻¹ (lifetime τ ≈ ${formatLifetime(1.0 / estimatedJ)})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+
+                val targetUrl = spectrum.webUrl.ifBlank { ATLAS_URL }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("View Original Data File on MPI-Mainz Atlas")
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+
+        PrimaryTabRow(selectedTabIndex = selectedTab, modifier = Modifier.fillMaxWidth()) {
+            Tab(
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                text = { Text("Spectrum Plot") },
+                icon = { Icon(Icons.AutoMirrored.Filled.ShowChart, contentDescription = null) }
+            )
+            Tab(
+                selected = selectedTab == 1,
+                onClick = { selectedTab = 1 },
+                text = { Text("Data Table (${points.size})") },
+                icon = { Icon(Icons.Default.TableChart, contentDescription = null) }
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        if (selectedTab == 0) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(bottom = 8.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                SpectrumPlotView(points = points, modifier = Modifier.fillMaxSize())
+            }
+        } else {
+            PointsTableView(points = points, modifier = Modifier.weight(1f))
+        }
+    }
+
+    if (showEditDialog) {
+        EditMetadataDialog(
+            spectrum = spectrum,
+            onDismiss = { showEditDialog = false },
+            onSave = { updated ->
+                vm.updateSpectrum(updated)
+                showEditDialog = false
+            }
+        )
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete Spectrum?") },
+            text = { Text("Are you sure you want to delete ${spectrum.formula} (${spectrum.sourceFile})?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        vm.delete(spectrum.id)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+private fun estimateActinicFlux(wl: Double): Double {
+    return when {
+        wl < 290 -> 0.0
+        wl < 310 -> 1e9 * 10.0.pow((wl - 290) / 20.0 * 5)
+        wl < 400 -> 1e14 + (wl - 310) / 90.0 * 4e14
+        wl < 700 -> 5e14
+        else -> 0.0
+    }
+}
+
+private fun formatLifetime(seconds: Double): String {
+    return when {
+        seconds < 60 -> "%.1f sec".format(seconds)
+        seconds < 3600 -> "%.1f min".format(seconds / 60.0)
+        seconds < 86400 -> "%.1f hours".format(seconds / 3600.0)
+        else -> "%.1f days".format(seconds / 86400.0)
+    }
+}
+
+@Composable
+private fun SpectrumPlotView(
+    points: List<PointEntity>,
+    modifier: Modifier = Modifier
+) {
+    var isLogScale by remember { mutableStateOf(true) }
+    var hoveredPoint by remember { mutableStateOf<PointEntity?>(null) }
+    val density = LocalDensity.current
+
+    Column(modifier = modifier.padding(10.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column {
+                Text(
+                    text = if (hoveredPoint != null) {
+                        "λ = ${fmt(hoveredPoint!!.wavelengthNm)} nm   σ = ${"%.3e".format(hoveredPoint!!.value)} cm²/mol"
+                    } else {
+                        "Absorption Cross Section (cm²/molecule)"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (hoveredPoint != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (hoveredPoint != null) "Tap / Drag on graph to inspect points" else "Touch graph to inspect exact values",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Log Y", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.width(4.dp))
+                Switch(
+                    checked = isLogScale,
+                    onCheckedChange = { isLogScale = it }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .weight(1f)
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(points, isLogScale) {
+                        detectTapGestures { offset ->
+                            val p = findNearestPoint(offset, points, size.width.toFloat(), density.density)
+                            hoveredPoint = p
+                        }
+                    }
+                    .pointerInput(points, isLogScale) {
+                        detectDragGestures { change, _ ->
+                            change.consume()
+                            val p = findNearestPoint(change.position, points, size.width.toFloat(), density.density)
+                            hoveredPoint = p
+                        }
+                    }
+            ) {
+                if (points.size < 2) return@Canvas
+
+                val densityScale = density.density
+                val leftPadding = 90f * densityScale
+                val bottomPadding = 40f * densityScale
+                val topPadding = 16f * densityScale
+                val rightPadding = 16f * densityScale
+
+                val l = leftPadding
+                val b = size.height - bottomPadding
+                val r = size.width - rightPadding
+                val t = topPadding
+
+                val xs = points.map { it.wavelengthNm }
+                val rawY = points.map { it.value }
+
+                val ys = if (isLogScale) {
+                    rawY.map { if (it > 0) log10(it) else Double.NaN }
+                } else rawY
+
+                val validIndices = ys.indices.filter { ys[it].isFinite() }
+                if (validIndices.isEmpty()) return@Canvas
+
+                val xmin = xs.min()
+                val xmax = xs.max()
+                val validY = validIndices.map { ys[it] }
+                var ymin = validY.min()
+                var ymax = validY.max()
+
+                if (ymin == ymax) {
+                    ymin -= 1.0
+                    ymax += 1.0
+                }
+
+                fun mapX(v: Double): Float =
+                    (l + ((v - xmin) / (xmax - xmin).coerceAtLeast(1e-12) * (r - l))).toFloat()
+
+                fun mapY(v: Double): Float =
+                    (b - ((v - ymin) / (ymax - ymin).coerceAtLeast(1e-30) * (b - t))).toFloat()
+
+                // Draw Grid lines
+                val gridColor = Color.LightGray.copy(alpha = 0.4f)
+                val numXTicks = 5
+                for (i in 0..numXTicks) {
+                    val frac = i / numXTicks.toDouble()
+                    val xVal = xmin + frac * (xmax - xmin)
+                    val xPx = mapX(xVal)
+                    drawLine(gridColor, Offset(xPx, t), Offset(xPx, b))
+                }
+
+                val numYTicks = 5
+                for (i in 0..numYTicks) {
+                    val frac = i / numYTicks.toDouble()
+                    val yVal = ymin + frac * (ymax - ymin)
+                    val yPx = mapY(yVal)
+                    drawLine(gridColor, Offset(l, yPx), Offset(r, yPx))
+                }
+
+                // Axes
+                val axisColor = Color.Gray
+                drawLine(axisColor, Offset(l, t), Offset(l, b), strokeWidth = 2f)
+                drawLine(axisColor, Offset(l, b), Offset(r, b), strokeWidth = 2f)
+
+                // Axis labels
+                val textPaint = Paint().apply {
+                    color = android.graphics.Color.DKGRAY
+                    textSize = 10f * densityScale
+                    isAntiAlias = true
+                }
+
+                for (i in 0..numXTicks) {
+                    val frac = i / numXTicks.toDouble()
+                    val xVal = xmin + frac * (xmax - xmin)
+                    val xPx = mapX(xVal)
+                    drawContext.canvas.nativeCanvas.drawText("%.0f".format(xVal), xPx - 15f, b + 24f * densityScale, textPaint)
+                }
+
+                for (i in 0..numYTicks) {
+                    val frac = i / numYTicks.toDouble()
+                    val yVal = ymin + frac * (ymax - ymin)
+                    val yPx = mapY(yVal)
+                    val label = if (isLogScale) "10^%.0f".format(yVal) else "%.1e".format(yVal)
+                    drawContext.canvas.nativeCanvas.drawText(label, 6f, yPx + 4f, textPaint)
+                }
+
+                // Plot line
+                val path = Path()
+                var started = false
+
+                for (i in points.indices) {
+                    val yVal = ys[i]
+                    if (yVal.isFinite()) {
+                        val px = mapX(xs[i])
+                        val py = mapY(yVal)
+                        if (!started) {
+                            path.moveTo(px, py)
+                            started = true
+                        } else {
+                            path.lineTo(px, py)
+                        }
+                    }
+                }
+
+                if (started) {
+                    drawPath(path = path, color = Color(0xFF006A65), style = Stroke(width = 3f * densityScale))
+                }
+
+                // Automatic Peak Detection & Callout Badges
+                val peaks = findLocalPeaks(points)
+                val badgePaint = Paint().apply {
+                    color = android.graphics.Color.WHITE
+                    style = Paint.Style.FILL
+                    isAntiAlias = true
+                }
+                val badgeBorderPaint = Paint().apply {
+                    color = android.graphics.Color.parseColor("#006A65")
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.5f * densityScale
+                    isAntiAlias = true
+                }
+                val badgeTextPaint = Paint().apply {
+                    color = android.graphics.Color.parseColor("#006A65")
+                    textSize = 9f * densityScale
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    isAntiAlias = true
+                }
+
+                peaks.take(2).forEachIndexed { idx, peak ->
+                    val px = mapX(peak.wavelengthNm)
+                    val pyVal = if (isLogScale) {
+                        if (peak.value > 0) log10(peak.value) else Double.NaN
+                    } else peak.value
+
+                    if (pyVal.isFinite()) {
+                        val py = mapY(pyVal)
+                        val accentColor = if (idx == 0) Color(0xFFFF6D00) else Color(0xFF006A65)
+
+                        drawCircle(accentColor, radius = 5f * densityScale, center = Offset(px, py))
+
+                        val labelText = "λ = ${fmt(peak.wavelengthNm)} nm"
+                        val textWidth = badgeTextPaint.measureText(labelText)
+                        val badgeW = textWidth + 10f * densityScale
+                        val badgeH = 16f * densityScale
+
+                        val badgeX = (px - badgeW / 2f).coerceIn(l, r - badgeW)
+                        val badgeY = (py - 22f * densityScale).coerceIn(t, b - badgeH)
+
+                        drawLine(accentColor.copy(alpha = 0.7f), Offset(px, py), Offset(px, badgeY + badgeH), strokeWidth = 1.5f * densityScale)
+
+                        drawContext.canvas.nativeCanvas.drawRoundRect(
+                            badgeX, badgeY, badgeX + badgeW, badgeY + badgeH,
+                            6f * densityScale, 6f * densityScale,
+                            badgePaint
+                        )
+                        drawContext.canvas.nativeCanvas.drawRoundRect(
+                            badgeX, badgeY, badgeX + badgeW, badgeY + badgeH,
+                            6f * densityScale, 6f * densityScale,
+                            badgeBorderPaint
+                        )
+                        drawContext.canvas.nativeCanvas.drawText(
+                            labelText,
+                            badgeX + 5f * densityScale,
+                            badgeY + 12f * densityScale,
+                            badgeTextPaint
+                        )
+                    }
+                }
+
+                // Draw Hover Crosshair
+                if (hoveredPoint != null) {
+                    val hx = mapX(hoveredPoint!!.wavelengthNm)
+                    val hyVal = if (isLogScale) {
+                        if (hoveredPoint!!.value > 0) log10(hoveredPoint!!.value) else Double.NaN
+                    } else hoveredPoint!!.value
+
+                    if (hyVal.isFinite()) {
+                        val hy = mapY(hyVal)
+                        val crossColor = Color(0xFFD81B60)
+                        drawLine(crossColor, Offset(hx, t), Offset(hx, b), strokeWidth = 2f)
+                        drawLine(crossColor, Offset(l, hy), Offset(r, hy), strokeWidth = 2f)
+                        drawCircle(crossColor, radius = 6f * densityScale, center = Offset(hx, hy))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OverlaySpectrumDialog(
+    overlayList: List<SpectrumWithPoints>,
+    vm: MainViewModel,
+    onDismiss: () -> Unit
+) {
+    var isLogScale by remember { mutableStateOf(true) }
+    var hoveredWavelength by remember { mutableStateOf<Double?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier
+            .fillMaxWidth(0.95f)
+            .fillMaxHeight(0.90f),
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Multi-Spectrum Overlay", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Comparing ${overlayList.size} spectra", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Log Y", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.width(4.dp))
+                    Switch(checked = isLogScale, onCheckedChange = { isLogScale = it })
+                }
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Legend list
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    overlayList.forEachIndexed { idx, spec ->
+                        val color = OVERLAY_COLORS[idx % OVERLAY_COLORS.size]
+                        FilterChip(
+                            selected = true,
+                            onClick = { vm.toggleMultiSelect(spec.entity.id) },
+                            label = {
+                                Text(
+                                    text = "${spec.entity.formula} ${if (spec.entity.speciesName.isNotBlank()) "(${spec.entity.speciesName})" else ""}",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .background(color, shape = androidx.compose.foundation.shape.CircleShape)
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(Icons.Default.Close, contentDescription = "Remove", modifier = Modifier.size(14.dp))
+                            }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                if (hoveredWavelength != null) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                                text = "λ = ${fmt(hoveredWavelength!!)} nm",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            overlayList.forEachIndexed { idx, item ->
+                                val color = OVERLAY_COLORS[idx % OVERLAY_COLORS.size]
+                                val pt = item.points.minByOrNull { kotlin.math.abs(it.wavelengthNm - hoveredWavelength!!) }
+                                if (pt != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(modifier = Modifier.size(8.dp).background(color, shape = androidx.compose.foundation.shape.CircleShape))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "${item.entity.formula}: σ = ${"%.3e".format(pt.value)} cm²/mol",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    OverlaySpectrumPlot(
+                        overlayList = overlayList,
+                        isLogScale = isLogScale,
+                        onHoverWavelength = { hoveredWavelength = it },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
+}
+
+@Composable
+private fun OverlaySpectrumPlot(
+    overlayList: List<SpectrumWithPoints>,
+    isLogScale: Boolean,
+    onHoverWavelength: (Double?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+
+    Canvas(
+        modifier = modifier
+            .pointerInput(overlayList, isLogScale) {
+                detectTapGestures { offset ->
+                    val wl = calculateHoverWavelength(offset.x, overlayList, size.width.toFloat(), density.density)
+                    onHoverWavelength(wl)
+                }
+            }
+            .pointerInput(overlayList, isLogScale) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    val wl = calculateHoverWavelength(change.position.x, overlayList, size.width.toFloat(), density.density)
+                    onHoverWavelength(wl)
+                }
+            }
+    ) {
+        val allPoints = overlayList.flatMap { it.points }
+        if (allPoints.isEmpty()) return@Canvas
+
+        val densityScale = density.density
+        val leftPadding = 90f * densityScale
+        val bottomPadding = 40f * densityScale
+        val topPadding = 16f * densityScale
+        val rightPadding = 16f * densityScale
+
+        val l = leftPadding
+        val b = size.height - bottomPadding
+        val r = size.width - rightPadding
+        val t = topPadding
+
+        val allXs = allPoints.map { it.wavelengthNm }
+        val xmin = allXs.minOrNull() ?: 200.0
+        val xmax = allXs.maxOrNull() ?: 400.0
+
+        val allYsRaw = allPoints.map { it.value }
+        val allYs = if (isLogScale) {
+            allYsRaw.map { if (it > 0) log10(it) else Double.NaN }.filter { it.isFinite() }
+        } else allYsRaw.filter { it.isFinite() }
+
+        if (allYs.isEmpty()) return@Canvas
+
+        var ymin = allYs.minOrNull() ?: -22.0
+        var ymax = allYs.maxOrNull() ?: -17.0
+
+        if (ymin == ymax) {
+            ymin -= 1.0
+            ymax += 1.0
+        }
+
+        fun mapX(v: Double): Float =
+            (l + ((v - xmin) / (xmax - xmin).coerceAtLeast(1e-12) * (r - l))).toFloat()
+
+        fun mapY(v: Double): Float =
+            (b - ((v - ymin) / (ymax - ymin).coerceAtLeast(1e-30) * (b - t))).toFloat()
+
+        // Grid lines
+        val gridColor = Color.LightGray.copy(alpha = 0.4f)
+        val numXTicks = 5
+        for (i in 0..numXTicks) {
+            val frac = i / numXTicks.toDouble()
+            val xVal = xmin + frac * (xmax - xmin)
+            val xPx = mapX(xVal)
+            drawLine(gridColor, Offset(xPx, t), Offset(xPx, b))
+        }
+
+        val numYTicks = 5
+        for (i in 0..numYTicks) {
+            val frac = i / numYTicks.toDouble()
+            val yVal = ymin + frac * (ymax - ymin)
+            val yPx = mapY(yVal)
+            drawLine(gridColor, Offset(l, yPx), Offset(r, yPx))
+        }
+
+        // Axes
+        val axisColor = Color.Gray
+        drawLine(axisColor, Offset(l, t), Offset(l, b), strokeWidth = 2f)
+        drawLine(axisColor, Offset(l, b), Offset(r, b), strokeWidth = 2f)
+
+        // Axis labels
+        val textPaint = Paint().apply {
+            color = android.graphics.Color.DKGRAY
+            textSize = 10f * densityScale
+            isAntiAlias = true
+        }
+
+        for (i in 0..numXTicks) {
+            val frac = i / numXTicks.toDouble()
+            val xVal = xmin + frac * (xmax - xmin)
+            val xPx = mapX(xVal)
+            drawContext.canvas.nativeCanvas.drawText("%.0f".format(xVal), xPx - 15f, b + 24f * densityScale, textPaint)
+        }
+
+        for (i in 0..numYTicks) {
+            val frac = i / numYTicks.toDouble()
+            val yVal = ymin + frac * (ymax - ymin)
+            val yPx = mapY(yVal)
+            val label = if (isLogScale) "10^%.0f".format(yVal) else "%.1e".format(yVal)
+            drawContext.canvas.nativeCanvas.drawText(label, 6f, yPx + 4f, textPaint)
+        }
+
+        // Draw curves for each spectrum
+        overlayList.forEachIndexed { idx, item ->
+            val color = OVERLAY_COLORS[idx % OVERLAY_COLORS.size]
+            val pts = item.points.sortedBy { it.wavelengthNm }
+            if (pts.size < 2) return@forEachIndexed
+
+            val path = Path()
+            var started = false
+
+            pts.forEach { pt ->
+                val yVal = if (isLogScale) {
+                    if (pt.value > 0) log10(pt.value) else Double.NaN
+                } else pt.value
+
+                if (yVal.isFinite()) {
+                    val px = mapX(pt.wavelengthNm)
+                    val py = mapY(yVal)
+                    if (!started) {
+                        path.moveTo(px, py)
+                        started = true
+                    } else {
+                        path.lineTo(px, py)
+                    }
+                }
+            }
+
+            if (started) {
+                drawPath(
+                    path = path,
+                    color = color,
+                    style = Stroke(width = 3f * densityScale)
+                )
+            }
+        }
+    }
+}
+
+private fun calculateHoverWavelength(
+    touchX: Float,
+    overlayList: List<SpectrumWithPoints>,
+    totalWidth: Float,
+    densityScale: Float
+): Double? {
+    val leftPadding = 90f * densityScale
+    val rightPadding = 16f * densityScale
+    val l = leftPadding
+    val r = totalWidth - rightPadding
+
+    if (touchX < l || touchX > r) return null
+
+    val allPoints = overlayList.flatMap { it.points }
+    if (allPoints.isEmpty()) return null
+
+    val allXs = allPoints.map { it.wavelengthNm }
+    val xmin = allXs.minOrNull() ?: return null
+    val xmax = allXs.maxOrNull() ?: return null
+
+    val frac = ((touchX - l) / (r - l)).coerceIn(0f, 1f)
+    return xmin + frac * (xmax - xmin)
+}
+
+private fun findNearestPoint(touchPos: Offset, points: List<PointEntity>, totalWidth: Float, densityScale: Float): PointEntity? {
+    if (points.isEmpty()) return null
+    val leftPadding = 90f * densityScale
+    val rightPadding = 16f * densityScale
+    val l = leftPadding
+    val r = totalWidth - rightPadding
+
+    if (touchPos.x < l || touchPos.x > r) return null
+
+    val xs = points.map { it.wavelengthNm }
+    val xmin = xs.min()
+    val xmax = xs.max()
+
+    val frac = ((touchPos.x - l) / (r - l)).coerceIn(0f, 1f)
+    val targetX = xmin + frac * (xmax - xmin)
+
+    return points.minByOrNull { kotlin.math.abs(it.wavelengthNm - targetX) }
+}
+
+@Composable
+private fun PointsTableView(points: List<PointEntity>, modifier: Modifier = Modifier) {
+    val clipboard = LocalClipboardManager.current
+
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${points.size} Data Points",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(
+                onClick = {
+                    val text = points.joinToString("\n") { "${it.wavelengthNm}\t${it.value}\t${it.error ?: ""}" }
+                    clipboard.setText(AnnotatedString(text))
+                }
+            ) {
+                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Copy Table")
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(8.dp)
+            ) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("λ (nm)", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("σ (cm²/mol)", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("Error", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    }
+                    HorizontalDivider()
+                }
+
+                items(points) { p ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(fmt(p.wavelengthNm), modifier = Modifier.weight(1f))
+                        Text("%.3e".format(p.value), modifier = Modifier.weight(1f))
+                        Text(if (p.error != null) "%.2e".format(p.error) else "—", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditMetadataDialog(
+    spectrum: SpectrumEntity,
+    onDismiss: () -> Unit,
+    onSave: (SpectrumEntity) -> Unit
+) {
+    var formula by remember { mutableStateOf(spectrum.formula) }
+    var speciesName by remember { mutableStateOf(spectrum.speciesName) }
+    var cas by remember { mutableStateOf(spectrum.cas) }
+    var authorYear by remember { mutableStateOf(spectrum.authorYear) }
+    var temperature by remember { mutableStateOf(spectrum.temperatureK?.toString() ?: "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Metadata") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = formula,
+                    onValueChange = { formula = it },
+                    label = { Text("Formula") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = speciesName,
+                    onValueChange = { speciesName = it },
+                    label = { Text("Species Name") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = cas,
+                    onValueChange = { cas = it },
+                    label = { Text("CAS Registry Number") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = authorYear,
+                    onValueChange = { authorYear = it },
+                    label = { Text("Author / Year / Source") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = temperature,
+                    onValueChange = { temperature = it },
+                    label = { Text("Temperature (K)") },
+                    singleLine = true
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(
+                        spectrum.copy(
+                            formula = formula.trim(),
+                            speciesName = speciesName.trim(),
+                            cas = cas.trim(),
+                            authorYear = authorYear.trim(),
+                            temperatureK = temperature.toDoubleOrNull()
+                        )
+                    )
+                }
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+private fun fmt(d: Double): String = if (d % 1.0 == 0.0) "%.0f".format(d) else "%.1f".format(d)
+
+private fun findLocalPeaks(points: List<PointEntity>): List<PointEntity> {
+    if (points.size < 3) return points
+    val sorted = points.sortedBy { it.wavelengthNm }
+    val maxVal = sorted.maxOfOrNull { it.value } ?: return emptyList()
+    val threshold = maxVal * 0.15
+
+    val peaks = mutableListOf<PointEntity>()
+    for (i in 1 until sorted.size - 1) {
+        val prev = sorted[i - 1].value
+        val curr = sorted[i].value
+        val next = sorted[i + 1].value
+        if (curr >= prev && curr >= next && curr >= threshold) {
+            peaks.add(sorted[i])
+        }
+    }
+    return peaks.sortedByDescending { it.value }
+}

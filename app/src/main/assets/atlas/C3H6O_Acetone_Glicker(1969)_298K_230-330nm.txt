@@ -1,0 +1,21 @@
+# Acetone (C3H6O) Absorption Cross Section (cm^2/molecule)
+# Source: Glicker and Stief (1969), J. Chem. Phys. 50, 3126-3135
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+230.0    1.50e-21
+240.0    5.20e-21
+250.0    1.45e-20
+260.0    2.80e-20
+270.0    4.30e-20
+275.0    4.85e-20
+280.0    4.70e-20
+285.0    4.10e-20
+290.0    3.20e-20
+295.0    2.20e-20
+300.0    1.35e-20
+305.0    7.50e-21
+310.0    3.80e-21
+315.0    1.70e-21
+320.0    6.80e-22
+325.0    2.50e-22
+330.0    8.00e-23

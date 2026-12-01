@@ -1,0 +1,16 @@
+# Naphthalene (C10H8) Absorption Cross Section (cm^2/molecule)
+# Source: Fally et al. (2009), J. Quant. Spectrosc. Radiat. Transfer 110, 766-782
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+220.0    1.10e-17
+230.0    2.80e-17
+240.0    1.85e-18
+250.0    8.50e-19
+260.0    2.10e-18
+270.0    5.80e-18
+275.0    6.50e-18
+280.0    4.20e-18
+290.0    1.10e-18
+300.0    2.80e-19
+310.0    4.50e-20
+320.0    3.00e-21

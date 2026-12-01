@@ -1,0 +1,15 @@
+# Acetic Acid (CH3COOH) Absorption Cross Section (cm^2/molecule)
+# Source: Singleton et al. (1989), J. Phys. Chem. 93, 2762
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+200.0    1.62e-19
+205.0    1.25e-19
+210.0    8.80e-20
+215.0    5.20e-20
+220.0    2.80e-20
+225.0    1.25e-20
+230.0    4.80e-21
+235.0    1.60e-21
+240.0    4.20e-22
+245.0    9.50e-23
+250.0    1.80e-23

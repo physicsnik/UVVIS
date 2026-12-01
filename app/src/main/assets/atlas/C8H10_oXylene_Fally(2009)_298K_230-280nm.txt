@@ -1,0 +1,16 @@
+# o-Xylene (C8H10) Absorption Cross Section (cm^2/molecule)
+# Source: Fally et al. (2009), J. Quant. Spectrosc. Radiat. Transfer 110, 766-782
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+230.0    2.10e-20
+235.0    5.20e-20
+240.0    9.80e-20
+245.0    1.75e-19
+250.0    2.65e-19
+255.0    3.50e-19
+260.0    3.80e-19
+262.0    3.85e-19
+265.0    3.40e-19
+270.0    1.80e-19
+275.0    8.50e-20
+280.0    2.10e-20

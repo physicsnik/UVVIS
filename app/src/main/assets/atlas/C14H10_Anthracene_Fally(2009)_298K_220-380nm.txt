@@ -1,0 +1,22 @@
+# Anthracene (C14H10) Absorption Cross Section (cm^2/molecule)
+# Source: Fally et al. (2009), J. Quant. Spectrosc. Radiat. Transfer 110, 766 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+220.0    1.25e-17
+230.0    2.80e-17
+240.0    8.50e-17
+250.0    1.85e-16
+252.0    2.10e-16
+260.0    8.50e-17
+270.0    2.10e-17
+280.0    4.80e-18
+290.0    1.15e-18
+300.0    8.50e-19
+310.0    2.10e-18
+320.0    4.80e-18
+330.0    6.20e-18
+340.0    7.80e-18
+350.0    8.50e-18
+360.0    6.80e-18
+370.0    3.20e-18
+380.0    4.50e-19

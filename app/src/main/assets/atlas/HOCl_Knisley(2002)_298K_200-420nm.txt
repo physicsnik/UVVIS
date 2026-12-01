@@ -1,0 +1,22 @@
+# Hypochlorous Acid (HOCl) Absorption Cross Section (cm^2/molecule)
+# Source: Knisley et al. (2002), Phys. Chem. Chem. Phys. 4, 4381 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+200.0    1.85e-19
+210.0    3.80e-19
+220.0    6.20e-19
+230.0    8.50e-19
+240.0    1.12e-18
+250.0    1.25e-18
+260.0    1.15e-18
+270.0    8.50e-19
+280.0    5.20e-19
+290.0    2.80e-19
+300.0    1.42e-19
+310.0    6.80e-20
+320.0    3.20e-20
+340.0    6.50e-21
+360.0    1.20e-21
+380.0    2.40e-22
+400.0    4.50e-23
+420.0    8.00e-24

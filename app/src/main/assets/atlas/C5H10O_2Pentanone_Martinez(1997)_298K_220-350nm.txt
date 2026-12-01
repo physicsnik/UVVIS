@@ -1,0 +1,18 @@
+# 2-Pentanone (C5H10O) Absorption Cross Section (cm^2/molecule)
+# Source: Martinez et al. (1997), Atmos. Environ. 31, 1515
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+220.0    1.25e-21
+230.0    3.20e-21
+240.0    8.50e-21
+250.0    2.10e-20
+260.0    4.10e-20
+270.0    5.80e-20
+280.0    6.20e-20
+290.0    4.80e-20
+300.0    2.40e-20
+310.0    9.20e-21
+320.0    2.40e-21
+330.0    4.80e-22
+340.0    6.50e-23
+350.0    7.20e-24

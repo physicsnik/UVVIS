@@ -1,0 +1,14 @@
+# HCFC-22 (CHF2Cl) Absorption Cross Section (cm^2/molecule)
+# Source: Hubrich and Stuhl (1980), J. Photochem. 12, 93 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    2.80e-20
+175.0    2.10e-20
+180.0    1.15e-20
+185.0    4.80e-21
+190.0    1.60e-21
+195.0    4.50e-22
+200.0    1.10e-22
+205.0    2.40e-23
+210.0    4.80e-24
+220.0    1.50e-25

@@ -1,0 +1,22 @@
+# Acrolein (CH2CHCHO) Absorption Cross Section (cm^2/molecule)
+# Source: Magneron et al. (1996), Atmos. Environ. 30, 3105
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+220.0    2.80e-20
+230.0    8.50e-20
+240.0    1.85e-19
+250.0    2.90e-19
+260.0    3.80e-19
+270.0    4.50e-19
+280.0    5.10e-19
+290.0    5.50e-19
+300.0    5.80e-19
+310.0    5.90e-19
+320.0    5.40e-19
+330.0    4.20e-19
+340.0    2.80e-19
+350.0    1.42e-19
+360.0    5.80e-20
+370.0    1.85e-20
+380.0    4.20e-21
+400.0    1.20e-22

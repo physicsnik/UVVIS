@@ -1,0 +1,16 @@
+# Ethylbenzene (C8H10) Absorption Cross Section (cm^2/molecule)
+# Source: Fally et al. (2009), J. Quant. Spectrosc. Radiat. Transfer 110, 766-782
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+230.0    2.20e-20
+235.0    5.50e-20
+240.0    1.10e-19
+245.0    1.95e-19
+250.0    2.90e-19
+255.0    3.80e-19
+260.0    4.10e-19
+265.0    3.90e-19
+268.0    4.00e-19
+270.0    2.80e-19
+275.0    1.25e-19
+280.0    3.20e-20

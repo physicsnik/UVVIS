@@ -1,0 +1,15 @@
+# n-Propanol (C3H7OH) Absorption Cross Section (cm^2/molecule)
+# Source: Knight et al. (1989), Planet. Space Sci. 37, 1079 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    3.20e-19
+175.0    2.40e-19
+180.0    1.65e-19
+185.0    9.80e-20
+190.0    5.20e-20
+195.0    2.60e-20
+200.0    1.20e-20
+205.0    5.10e-21
+210.0    1.95e-21
+215.0    6.80e-22
+220.0    2.10e-22

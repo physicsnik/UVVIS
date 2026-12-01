@@ -1,0 +1,18 @@
+# Pyridine (C5H5N) Absorption Cross Section (cm^2/molecule)
+# Source: Suto et al. (1992), J. Chem. Phys. 97, 6128 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+180.0    1.85e-17
+190.0    2.50e-17
+200.0    1.42e-17
+210.0    4.80e-18
+220.0    1.15e-18
+230.0    2.80e-19
+240.0    8.50e-20
+250.0    1.20e-19
+255.0    1.45e-19
+260.0    1.52e-19
+265.0    1.35e-19
+270.0    9.20e-20
+275.0    4.50e-20
+280.0    1.20e-20

@@ -1,0 +1,22 @@
+# Methacrolein (MACR / C4H6O Isomer 2) Absorption Cross Section (cm^2/molecule)
+# Source: Magneron et al. (1996), Atmos. Environ. 30, 3105
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+220.0    3.20e-20
+230.0    9.80e-20
+240.0    2.10e-19
+250.0    3.40e-19
+260.0    4.50e-19
+270.0    5.20e-19
+280.0    5.80e-19
+290.0    6.20e-19
+300.0    6.40e-19
+310.0    6.10e-19
+320.0    5.20e-19
+330.0    3.80e-19
+340.0    2.20e-19
+350.0    9.80e-20
+360.0    3.20e-20
+370.0    8.50e-21
+380.0    1.80e-21
+400.0    4.20e-23

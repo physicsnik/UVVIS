@@ -1,0 +1,13 @@
+# CFC-12 (CF2Cl2) Absorption Cross Section (cm^2/molecule)
+# Source: Sander et al. (2011), JPL Publication 10-6
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    1.42e-18
+175.0    1.85e-18
+180.0    1.62e-18
+190.0    6.20e-19
+200.0    1.15e-19
+210.0    1.40e-20
+220.0    1.10e-21
+230.0    6.50e-23
+240.0    2.80e-24

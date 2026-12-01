@@ -1,0 +1,17 @@
+# Ammonia (NH3) Absorption Cross Section (cm^2/molecule)
+# Source: Cheng et al. (2006), Geophys. Res. Lett. 33, L24803 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    1.15e-17
+175.0    1.42e-17
+180.0    1.68e-17
+185.0    1.85e-17
+190.0    1.95e-17
+195.0    1.82e-17
+200.0    1.45e-17
+205.0    9.80e-18
+210.0    5.20e-18
+215.0    2.40e-18
+220.0    8.50e-19
+225.0    2.40e-19
+230.0    5.80e-20

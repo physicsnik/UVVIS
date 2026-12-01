@@ -1,0 +1,16 @@
+# Halon 1202 (CF2Br2) Absorption Cross Section (cm^2/molecule)
+# Source: Molina et al. (1982), J. Phys. Chem. 86, 2672 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+190.0    1.42e-18
+200.0    2.80e-18
+210.0    3.60e-18
+220.0    3.40e-18
+230.0    2.20e-18
+240.0    1.10e-18
+250.0    4.50e-19
+260.0    1.42e-19
+270.0    3.80e-20
+280.0    8.50e-21
+290.0    1.60e-21
+300.0    2.80e-22

@@ -1,0 +1,13 @@
+# HCFC-141b (CH3CFCl2) Absorption Cross Section (cm^2/molecule)
+# Source: Gillotay et al. (1993), J. Atmos. Chem. 16, 287 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    8.50e-19
+175.0    1.15e-18
+180.0    1.08e-18
+190.0    4.80e-19
+200.0    9.50e-20
+210.0    1.42e-20
+220.0    1.10e-21
+230.0    6.20e-23
+240.0    2.40e-24

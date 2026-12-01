@@ -1,0 +1,15 @@
+# Dichloromethane (CH2Cl2) Absorption Cross Section (cm^2/molecule)
+# Source: Hubrich and Stuhl (1980), J. Photochem. 12, 93 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    1.85e-18
+175.0    2.40e-18
+180.0    2.10e-18
+185.0    1.45e-18
+190.0    8.20e-19
+195.0    3.80e-19
+200.0    1.45e-19
+205.0    4.80e-20
+210.0    1.40e-20
+215.0    3.50e-21
+220.0    8.00e-22

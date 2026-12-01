@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 400nm to 640nm Fraunhofer Spectrum with Deep Violet Left and Deep Red Right -->
+    <path
+        android:pathData="M0,0 h108 v108 h-108 z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="0"
+                android:startY="54"
+                android:endX="108"
+                android:endY="54"
+                android:type="linear">
+                <item android:offset="0.00" android:color="#4C1D95" />
+                <item android:offset="0.10" android:color="#6D28D9" />
+                <item android:offset="0.22" android:color="#3B82F6" />
+                <item android:offset="0.40" android:color="#06B6D4" />
+                <item android:offset="0.55" android:color="#10B981" />
+                <item android:offset="0.72" android:color="#FACC15" />
+                <item android:offset="0.85" android:color="#F97316" />
+                <item android:offset="0.95" android:color="#DC2626" />
+                <item android:offset="1.00" android:color="#7F1D1D" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Authentic Fraunhofer Absorption Lines (400nm - 640nm Solar Spectrum) -->
+    <!-- Hd line (~410nm) -->
+    <path android:strokeColor="#0F172A" android:strokeWidth="0.6" android:pathData="M18.0,0 V108" />
+    <!-- Hg line (~434nm) -->
+    <path android:strokeColor="#0F172A" android:strokeWidth="0.7" android:pathData="M31.5,0 V108" />
+    <!-- Hb line (~486nm) -->
+    <path android:strokeColor="#0F172A" android:strokeWidth="1.2" android:pathData="M51.2,0 V108" />
+    <!-- Mg b triplet (~518nm) -->
+    <path android:strokeColor="#0F172A" android:strokeWidth="0.9" android:pathData="M62.0,0 V108" />
+    <!-- Sodium D doublet (~589nm) -->
+    <path android:strokeColor="#0F172A" android:strokeWidth="1.5" android:pathData="M81.5,0 V108" />
+    <!-- Red band (~630nm) -->
+    <path android:strokeColor="#0F172A" android:strokeWidth="0.7" android:pathData="M96.0,0 V108" />
+
+</vector>

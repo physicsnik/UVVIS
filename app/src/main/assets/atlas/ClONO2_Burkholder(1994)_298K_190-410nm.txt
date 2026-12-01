@@ -1,0 +1,26 @@
+# Chlorine Nitrate (ClONO2) Absorption Cross Section (cm^2/molecule)
+# Source: Burkholder et al. (1994), J. Geophys. Res. 99, 12883
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+190.0    3.40e-18
+200.0    2.80e-18
+210.0    3.10e-18
+215.0    3.50e-18
+220.0    3.20e-18
+230.0    1.95e-18
+240.0    1.10e-18
+250.0    6.20e-19
+260.0    3.40e-19
+270.0    1.85e-19
+280.0    1.02e-19
+290.0    5.80e-20
+300.0    3.20e-20
+310.0    1.80e-20
+320.0    9.80e-21
+330.0    5.20e-21
+340.0    2.80e-21
+350.0    1.45e-21
+360.0    7.20e-22
+380.0    1.80e-22
+400.0    3.80e-23
+410.0    1.10e-23

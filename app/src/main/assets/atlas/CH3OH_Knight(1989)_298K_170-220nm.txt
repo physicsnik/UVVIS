@@ -1,0 +1,15 @@
+# Methanol (CH3OH) Absorption Cross Section (cm^2/molecule)
+# Source: Knight et al. (1989), Planet. Space Sci. 37, 1079 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+170.0    2.40e-19
+175.0    1.80e-19
+180.0    1.20e-19
+185.0    7.50e-20
+190.0    4.20e-20
+195.0    2.10e-20
+200.0    9.80e-21
+205.0    4.20e-21
+210.0    1.60e-21
+215.0    5.50e-22
+220.0    1.80e-22

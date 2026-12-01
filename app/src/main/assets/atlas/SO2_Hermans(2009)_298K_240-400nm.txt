@@ -1,0 +1,20 @@
+# Sulfur Dioxide (SO2) Absorption Cross Section (cm^2/molecule)
+# Source: Hermans et al. (2009), Atmos. Environ. 43, 3131-3138
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+240.0    4.20e-20
+250.0    1.10e-19
+260.0    2.10e-19
+270.0    3.10e-19
+280.0    3.80e-19
+290.0    3.95e-19
+300.0    3.20e-19
+310.0    1.85e-19
+320.0    6.80e-20
+330.0    1.80e-20
+340.0    3.50e-21
+350.0    6.20e-22
+360.0    1.10e-22
+370.0    1.80e-23
+380.0    2.50e-24
+400.0    1.00e-25

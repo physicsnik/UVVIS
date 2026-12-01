@@ -1,0 +1,21 @@
+# Methyl Vinyl Ketone (MVK / C4H6O Isomer 1) Absorption Cross Section (cm^2/molecule)
+# Source: Gierczak et al. (1999), J. Phys. Chem. A 103, 877
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+220.0    2.50e-20
+230.0    7.80e-20
+240.0    1.65e-19
+250.0    2.80e-19
+260.0    3.80e-19
+270.0    4.60e-19
+280.0    5.20e-19
+290.0    5.60e-19
+300.0    5.80e-19
+310.0    5.20e-19
+320.0    4.10e-19
+330.0    2.60e-19
+340.0    1.35e-19
+350.0    5.20e-20
+360.0    1.42e-20
+370.0    2.80e-21
+380.0    4.50e-22

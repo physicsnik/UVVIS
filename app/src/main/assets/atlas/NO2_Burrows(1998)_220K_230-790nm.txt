@@ -1,0 +1,27 @@
+# Nitrogen Dioxide (NO2) Low Temp Spectrum (cm^2/molecule)
+# Source: Burrows et al. (1998), J. Quant. Spectrosc. Radiat. Transfer 60, 1025-1031
+# Temperature: 220 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+230.0    8.50e-21
+250.0    1.40e-20
+270.0    5.80e-20
+290.0    1.70e-19
+310.0    3.20e-19
+330.0    4.60e-19
+350.0    5.70e-19
+370.0    6.20e-19
+390.0    6.40e-19
+410.0    6.20e-19
+430.0    5.50e-19
+450.0    4.50e-19
+470.0    3.50e-19
+490.0    2.50e-19
+510.0    1.75e-19
+530.0    1.10e-19
+550.0    6.80e-20
+570.0    4.10e-20
+590.0    2.30e-20
+610.0    1.30e-20
+650.0    3.80e-21
+700.0    8.50e-22
+790.0    1.20e-22

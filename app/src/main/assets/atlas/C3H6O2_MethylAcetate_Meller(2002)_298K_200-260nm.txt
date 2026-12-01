@@ -1,0 +1,16 @@
+# Methyl Acetate (CH3COOCH3) Absorption Cross Section (cm^2/molecule)
+# Source: Meller et al. (2002), J. Photochem. Photobiol. A 150, 15 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+200.0    1.25e-19
+205.0    9.80e-20
+210.0    6.80e-20
+215.0    4.20e-20
+220.0    2.20e-20
+225.0    1.08e-20
+230.0    4.50e-21
+235.0    1.60e-21
+240.0    5.20e-22
+245.0    1.40e-22
+250.0    3.20e-23
+260.0    1.20e-24

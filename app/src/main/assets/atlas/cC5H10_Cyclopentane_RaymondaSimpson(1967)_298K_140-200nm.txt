@@ -1,0 +1,17 @@
+# Cyclopentane (cC5H10) Absorption Cross Section (cm^2/molecule)
+# Source: Raymonda and Simpson (1967), J. Chem. Phys. 47, 430 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+140.0    1.15e-17
+145.0    1.85e-17
+150.0    2.40e-17
+155.0    2.20e-17
+160.0    1.75e-17
+165.0    1.10e-17
+170.0    5.80e-18
+175.0    2.10e-18
+180.0    5.50e-19
+185.0    1.10e-19
+190.0    1.80e-20
+195.0    2.10e-21
+200.0    3.50e-22
