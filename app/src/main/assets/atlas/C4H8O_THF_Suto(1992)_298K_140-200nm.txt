@@ -1,0 +1,17 @@
+# Tetrahydrofuran (THF / C4H8O) Absorption Cross Section (cm^2/molecule)
+# Source: Suto et al. (1992), J. Chem. Phys. 97, 6128 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+140.0    2.40e-17
+145.0    2.80e-17
+150.0    2.50e-17
+155.0    1.85e-17
+160.0    1.15e-17
+165.0    5.80e-18
+170.0    2.50e-18
+175.0    9.80e-19
+180.0    3.20e-19
+185.0    9.50e-20
+190.0    2.60e-20
+195.0    6.80e-21
+200.0    1.60e-21

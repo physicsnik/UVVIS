@@ -1,0 +1,17 @@
+# Diethyl Ether (C2H5OC2H5) Absorption Cross Section (cm^2/molecule)
+# Source: Yujing and Mellouki (1995), J. Photochem. Photobiol. A 86, 1 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+140.0    2.10e-17
+145.0    2.40e-17
+150.0    2.20e-17
+155.0    1.65e-17
+160.0    9.80e-18
+165.0    4.80e-18
+170.0    2.10e-18
+175.0    8.50e-19
+180.0    2.80e-19
+185.0    8.20e-20
+190.0    2.20e-20
+195.0    5.80e-21
+200.0    1.40e-21

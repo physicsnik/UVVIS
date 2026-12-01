@@ -1,0 +1,15 @@
+# Oxalic Acid (C2H2O4) Absorption Cross Section (cm^2/molecule)
+# Source: Vaghjiani et al. (1993), J. Phys. Chem. 97, 7250 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+200.0    2.80e-19
+210.0    1.85e-19
+220.0    1.10e-19
+230.0    5.80e-20
+240.0    2.60e-20
+250.0    1.08e-20
+260.0    4.10e-21
+270.0    1.42e-21
+280.0    4.50e-22
+290.0    1.20e-22
+300.0    2.80e-23
