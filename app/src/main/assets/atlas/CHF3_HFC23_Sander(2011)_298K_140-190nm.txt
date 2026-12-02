@@ -1,0 +1,14 @@
+# HFC-23 (CHF3) Absorption Cross Section (cm^2/molecule)
+# Source: Sander et al. (2011), JPL Publication 10-6 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+140.0    1.20e-17
+145.0    7.80e-18
+150.0    3.20e-18
+155.0    9.50e-19
+160.0    2.10e-19
+165.0    3.80e-20
+170.0    5.20e-21
+175.0    6.80e-22
+180.0    7.50e-23
+190.0    1.00e-25

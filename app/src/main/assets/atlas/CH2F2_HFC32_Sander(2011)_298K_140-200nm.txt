@@ -1,0 +1,15 @@
+# HFC-32 (CH2F2) Absorption Cross Section (cm^2/molecule)
+# Source: Sander et al. (2011), JPL Publication 10-6 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+140.0    1.85e-17
+145.0    1.42e-17
+150.0    8.50e-18
+155.0    3.80e-18
+160.0    1.25e-18
+165.0    3.20e-19
+170.0    6.80e-20
+175.0    1.20e-20
+180.0    1.80e-21
+190.0    4.20e-23
+200.0    1.00e-25

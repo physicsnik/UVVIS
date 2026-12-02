@@ -1,0 +1,19 @@
+# Water Vapor (H2O) VUV Absorption Cross Section (cm^2/molecule)
+# Source: Sander et al. (2011), JPL Publication 10-6 (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+120.0    9.50e-18
+125.0    1.85e-17
+130.0    3.80e-17
+135.0    5.20e-17
+140.0    6.20e-17
+145.0    6.80e-17
+150.0    6.10e-17
+155.0    4.80e-17
+160.0    3.20e-17
+165.0    1.85e-17
+170.0    8.50e-18
+175.0    3.10e-18
+180.0    8.50e-19
+185.0    1.60e-19
+190.0    1.20e-20
