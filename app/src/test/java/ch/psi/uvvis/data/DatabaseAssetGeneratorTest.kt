@@ -40,7 +40,8 @@ class DatabaseAssetGeneratorTest {
                     importedAt INTEGER NOT NULL,
                     favorite INTEGER NOT NULL,
                     pointCount INTEGER NOT NULL,
-                    webUrl TEXT NOT NULL
+                    webUrl TEXT NOT NULL,
+                    category TEXT NOT NULL
                 );
             """.trimIndent())
 
@@ -67,8 +68,8 @@ class DatabaseAssetGeneratorTest {
             if (atlasFolder.exists()) atlasFolder.listFiles()?.filter { it.extension == "txt" }?.let { allFiles.addAll(it) }
 
             val insertSpectrumStmt = conn.prepareStatement("""
-                INSERT INTO spectra (formula, speciesName, cas, authorYear, temperatureK, wavelengthMinNm, wavelengthMaxNm, sourceFile, importedAt, favorite, pointCount, webUrl)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                INSERT INTO spectra (formula, speciesName, cas, authorYear, temperatureK, wavelengthMinNm, wavelengthMaxNm, sourceFile, importedAt, favorite, pointCount, webUrl, category)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """.trimIndent())
 
             val insertPointStmt = conn.prepareStatement("""
@@ -118,6 +119,7 @@ class DatabaseAssetGeneratorTest {
                 insertSpectrumStmt.setInt(10, 0) // favorite = false
                 insertSpectrumStmt.setInt(11, sorted.size)
                 insertSpectrumStmt.setString(12, meta.webUrl)
+                insertSpectrumStmt.setString(13, meta.category)
                 insertSpectrumStmt.setString(4, meta.authorYear)
                 if (meta.temperatureK != null) insertSpectrumStmt.setDouble(5, meta.temperatureK) else insertSpectrumStmt.setNull(5, java.sql.Types.REAL)
                 insertSpectrumStmt.setDouble(6, minNm)

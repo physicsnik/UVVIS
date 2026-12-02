@@ -141,6 +141,7 @@ fun AtlasApp(vm: MainViewModel) {
                                         vm.query.value = ""
                                         vm.minNm.value = ""
                                         vm.maxNm.value = ""
+                                        vm.selectedCategory.value = null
                                         vm.onlyFavorites.value = false
                                     }
                                 )
@@ -246,7 +247,7 @@ fun AtlasApp(vm: MainViewModel) {
         if (msg != null) {
             AlertDialog(
                 onDismissRequest = { vm.message.value = null },
-                title = { Text("UV/Vis Atlas") },
+                title = { Text("UVVis Spec") },
                 text = { Text(msg!!) },
                 confirmButton = {
                     TextButton(onClick = { vm.message.value = null }) {
@@ -297,8 +298,10 @@ private fun SearchPanel(vm: MainViewModel) {
     val max by vm.maxNm.collectAsState()
     val sort by vm.sortBy.collectAsState()
     val favs by vm.onlyFavorites.collectAsState()
+    val selectedCategory by vm.selectedCategory.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
+    val categories = listOf("Inorganics", "Halocarbons", "Carbonyls & VOCs", "Aromatics", "Terpenes & Hydrocarbons")
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(
@@ -317,6 +320,29 @@ private fun SearchPanel(vm: MainViewModel) {
             singleLine = true,
             shape = RoundedCornerShape(12.dp)
         )
+
+        // Chemical Category Filter Chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = selectedCategory == null,
+                onClick = { vm.selectedCategory.value = null },
+                label = { Text("All Families") }
+            )
+            categories.forEach { cat ->
+                FilterChip(
+                    selected = selectedCategory == cat,
+                    onClick = {
+                        vm.selectedCategory.value = if (selectedCategory == cat) null else cat
+                    },
+                    label = { Text(cat) }
+                )
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -577,7 +603,7 @@ private fun SpectrumCard(spectrum: SpectrumEntity, vm: MainViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "${spectrum.pointCount} data points",
+                    text = "${spectrum.pointCount} data points  •  ${spectrum.category}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -746,6 +772,12 @@ private fun SpectrumDetailScreen(
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
+                text = { Text("Beer-Lambert") },
+                icon = { Icon(Icons.Default.Calculate, contentDescription = null) }
+            )
+            Tab(
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
                 text = { Text("Data Table (${points.size})") },
                 icon = { Icon(Icons.Default.TableChart, contentDescription = null) }
             )
@@ -753,8 +785,8 @@ private fun SpectrumDetailScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        if (selectedTab == 0) {
-            Card(
+        when (selectedTab) {
+            0 -> Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -763,8 +795,8 @@ private fun SpectrumDetailScreen(
             ) {
                 SpectrumPlotView(points = points, modifier = Modifier.fillMaxSize())
             }
-        } else {
-            PointsTableView(points = points, modifier = Modifier.weight(1f))
+            1 -> BeerLambertCalculatorView(points = points, modifier = Modifier.weight(1f))
+            else -> PointsTableView(points = points, modifier = Modifier.weight(1f))
         }
     }
 
@@ -802,6 +834,287 @@ private fun SpectrumDetailScreen(
             }
         )
     }
+}
+
+@Composable
+private fun BeerLambertCalculatorView(
+    points: List<PointEntity>,
+    modifier: Modifier = Modifier
+) {
+    var pathLengthStr by remember { mutableStateOf("10.0") }
+    var pathUnit by remember { mutableStateOf("cm") }
+    var concStr by remember { mutableStateOf("1.0") }
+    var concUnit by remember { mutableStateOf("ppmv") }
+
+    val density = LocalDensity.current
+
+    val L_cm = remember(pathLengthStr, pathUnit) {
+        val valDouble = pathLengthStr.toDoubleOrNull() ?: 10.0
+        when (pathUnit) {
+            "m" -> valDouble * 100.0
+            "km" -> valDouble * 100000.0
+            else -> valDouble
+        }
+    }
+
+    val numDensity = remember(concStr, concUnit) {
+        val valDouble = concStr.toDoubleOrNull() ?: 1.0
+        when (concUnit) {
+            "ppmv" -> valDouble * 2.46e13
+            "ppbv" -> valDouble * 2.46e10
+            else -> valDouble
+        }
+    }
+
+    val absorbancePoints = remember(points, L_cm, numDensity) {
+        points.map { p ->
+            val optDepth = p.value * numDensity * L_cm
+            val decadicAbsorbance = optDepth * 0.4342944819
+            Pair(p.wavelengthNm, decadicAbsorbance)
+        }
+    }
+
+    val peakAbsorbance = remember(absorbancePoints) {
+        absorbancePoints.maxByOrNull { it.second }
+    }
+
+    val minTransmittancePercent = remember(peakAbsorbance) {
+        if (peakAbsorbance == null) 100.0
+        else (10.0.pow(-peakAbsorbance.second) * 100.0).coerceIn(0.0, 100.0)
+    }
+
+    var hoveredAbsorbance by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+
+    Column(modifier = modifier.padding(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = pathLengthStr,
+                onValueChange = { pathLengthStr = it },
+                label = { Text("Path Length ($pathUnit)") },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp)
+            )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                listOf("cm", "m", "km").forEach { u ->
+                    FilterChip(
+                        selected = pathUnit == u,
+                        onClick = { pathUnit = u },
+                        label = { Text(u) },
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = concStr,
+                onValueChange = { concStr = it },
+                label = { Text("Concentration ($concUnit)") },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp)
+            )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                listOf("ppmv", "ppbv", "mol/cm³").forEach { u ->
+                    FilterChip(
+                        selected = (u == "mol/cm³" && concUnit == "molecules/cm³") || concUnit == u,
+                        onClick = { concUnit = if (u == "mol/cm³") "molecules/cm³" else u },
+                        label = { Text(u) },
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        ) {
+            Column(modifier = Modifier.padding(10.dp)) {
+                if (peakAbsorbance != null) {
+                    Text(
+                        text = "Peak Absorbance A_max = ${"%.4f".format(peakAbsorbance.second)} (at λ = ${fmt(peakAbsorbance.first)} nm)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Text(
+                        text = "Min Transmittance T_min = ${"%.2f".format(minTransmittancePercent)}%   (Optical Depth τ = ${"%.4f".format(peakAbsorbance.second * 2.302585)})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+                if (hoveredAbsorbance != null) {
+                    val hT = (10.0.pow(-hoveredAbsorbance!!.second) * 100.0).coerceIn(0.0, 100.0)
+                    Text(
+                        text = "Inspected: λ = ${fmt(hoveredAbsorbance!!.first)} nm   A = ${"%.4f".format(hoveredAbsorbance!!.second)}   T = ${"%.1f".format(hT)}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(absorbancePoints) {
+                        detectTapGestures { offset ->
+                            val pt = findNearestAbsorbancePoint(offset.x, absorbancePoints, size.width.toFloat(), density.density)
+                            hoveredAbsorbance = pt
+                        }
+                    }
+                    .pointerInput(absorbancePoints) {
+                        detectDragGestures { change, _ ->
+                            change.consume()
+                            val pt = findNearestAbsorbancePoint(change.position.x, absorbancePoints, size.width.toFloat(), density.density)
+                            hoveredAbsorbance = pt
+                        }
+                    }
+            ) {
+                if (absorbancePoints.size < 2) return@Canvas
+
+                val densityScale = density.density
+                val leftPadding = 80f * densityScale
+                val bottomPadding = 36f * densityScale
+                val topPadding = 16f * densityScale
+                val rightPadding = 16f * densityScale
+
+                val l = leftPadding
+                val b = size.height - bottomPadding
+                val r = size.width - rightPadding
+                val t = topPadding
+
+                val xs = absorbancePoints.map { it.first }
+                val ys = absorbancePoints.map { it.second }
+
+                val xmin = xs.min()
+                val xmax = xs.max()
+                var ymin = 0.0
+                var ymax = (ys.maxOrNull() ?: 1.0) * 1.1
+
+                if (ymin == ymax) ymax += 1.0
+
+                fun mapX(v: Double): Float =
+                    (l + ((v - xmin) / (xmax - xmin).coerceAtLeast(1e-12) * (r - l))).toFloat()
+
+                fun mapY(v: Double): Float =
+                    (b - ((v - ymin) / (ymax - ymin).coerceAtLeast(1e-30) * (b - t))).toFloat()
+
+                val gridColor = Color.LightGray.copy(alpha = 0.4f)
+                val numXTicks = 5
+                for (i in 0..numXTicks) {
+                    val frac = i / numXTicks.toDouble()
+                    val xVal = xmin + frac * (xmax - xmin)
+                    val xPx = mapX(xVal)
+                    drawLine(gridColor, Offset(xPx, t), Offset(xPx, b))
+                }
+
+                val numYTicks = 4
+                for (i in 0..numYTicks) {
+                    val frac = i / numYTicks.toDouble()
+                    val yVal = ymin + frac * (ymax - ymin)
+                    val yPx = mapY(yVal)
+                    drawLine(gridColor, Offset(l, yPx), Offset(r, yPx))
+                }
+
+                val axisColor = Color.Gray
+                drawLine(axisColor, Offset(l, t), Offset(l, b), strokeWidth = 2f)
+                drawLine(axisColor, Offset(l, b), Offset(r, b), strokeWidth = 2f)
+
+                val textPaint = Paint().apply {
+                    color = android.graphics.Color.DKGRAY
+                    textSize = 10f * densityScale
+                    isAntiAlias = true
+                }
+
+                for (i in 0..numXTicks) {
+                    val frac = i / numXTicks.toDouble()
+                    val xVal = xmin + frac * (xmax - xmin)
+                    val xPx = mapX(xVal)
+                    drawContext.canvas.nativeCanvas.drawText("%.0f".format(xVal), xPx - 15f, b + 22f * densityScale, textPaint)
+                }
+
+                for (i in 0..numYTicks) {
+                    val frac = i / numYTicks.toDouble()
+                    val yVal = ymin + frac * (ymax - ymin)
+                    val yPx = mapY(yVal)
+                    val label = "%.3f".format(yVal)
+                    drawContext.canvas.nativeCanvas.drawText(label, 6f, yPx + 4f, textPaint)
+                }
+
+                val path = Path()
+                var started = false
+                absorbancePoints.forEach { pt ->
+                    val px = mapX(pt.first)
+                    val py = mapY(pt.second)
+                    if (!started) {
+                        path.moveTo(px, py)
+                        started = true
+                    } else {
+                        path.lineTo(px, py)
+                    }
+                }
+
+                if (started) {
+                    drawPath(path = path, color = Color(0xFFD81B60), style = Stroke(width = 3f * densityScale))
+                }
+
+                if (hoveredAbsorbance != null) {
+                    val hx = mapX(hoveredAbsorbance!!.first)
+                    val hy = mapY(hoveredAbsorbance!!.second)
+                    val crossColor = Color(0xFF006A65)
+                    drawLine(crossColor, Offset(hx, t), Offset(hx, b), strokeWidth = 2f)
+                    drawLine(crossColor, Offset(l, hy), Offset(r, hy), strokeWidth = 2f)
+                    drawCircle(crossColor, radius = 6f * densityScale, center = Offset(hx, hy))
+                }
+            }
+        }
+    }
+}
+
+private fun findNearestAbsorbancePoint(touchX: Float, points: List<Pair<Double, Double>>, totalWidth: Float, densityScale: Float): Pair<Double, Double>? {
+    if (points.isEmpty()) return null
+    val leftPadding = 80f * densityScale
+    val rightPadding = 16f * densityScale
+    val l = leftPadding
+    val r = totalWidth - rightPadding
+
+    if (touchX < l || touchX > r) return null
+
+    val xs = points.map { it.first }
+    val xmin = xs.min()
+    val xmax = xs.max()
+
+    val frac = ((touchX - l) / (r - l)).coerceIn(0f, 1f)
+    val targetX = xmin + frac * (xmax - xmin)
+
+    return points.minByOrNull { kotlin.math.abs(it.first - targetX) }
 }
 
 private fun estimateActinicFlux(wl: Double): Double {

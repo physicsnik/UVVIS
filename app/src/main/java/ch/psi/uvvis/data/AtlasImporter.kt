@@ -130,7 +130,8 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
         val cas: String,
         val authorYear: String,
         val temperatureK: Double?,
-        val webUrl: String = ""
+        val webUrl: String = "",
+        val category: String = "Inorganics"
     )
 
     companion object {
@@ -196,6 +197,7 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
             }
 
             val webUrl = buildWebUrl(name)
+            val category = lookupCategory(formattedFormula, speciesName, name)
 
             return NameMeta(
                 formula = formattedFormula,
@@ -203,8 +205,35 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
                 cas = cas,
                 authorYear = authorYear,
                 temperatureK = temperatureK,
-                webUrl = webUrl
+                webUrl = webUrl,
+                category = category
             )
+        }
+
+        fun lookupCategory(formula: String, speciesName: String, name: String): String {
+            val lowerName = name.lowercase()
+            val normFormula = normalizeFormula(formula).uppercase()
+            val lowerSpecies = speciesName.lowercase()
+
+            return when {
+                lowerName.contains("cfc") || lowerName.contains("halon") || lowerName.contains("hfc") || lowerName.contains("hcfc") ||
+                        normFormula.contains("CL") || normFormula.contains("BR") || normFormula.contains("CF") || normFormula.contains("CH3I") ||
+                        normFormula.contains("CH3CL") || normFormula.contains("CH3BR") -> "Halocarbons"
+
+                lowerName.contains("fally") || lowerName.contains("xylene") || lowerName.contains("benzene") || lowerName.contains("toluene") ||
+                        lowerName.contains("styrene") || lowerName.contains("naphthalene") || lowerName.contains("pyridine") || lowerName.contains("phenol") ||
+                        lowerName.contains("cresol") || lowerName.contains("mesitylene") || lowerName.contains("anthracene") -> "Aromatics"
+
+                lowerName.contains("mvk") || lowerName.contains("macr") || lowerName.contains("acetone") || lowerName.contains("aldehyde") ||
+                        lowerName.contains("ketone") || lowerName.contains("glyoxal") || lowerName.contains("biacetyl") || lowerName.contains("acid") ||
+                        lowerName.contains("cyclobutanone") || lowerSpecies.contains("formic") || lowerSpecies.contains("acetic") -> "Carbonyls & VOCs"
+
+                lowerName.contains("pinene") || lowerName.contains("limonene") || lowerName.contains("isoprene") || lowerName.contains("myrcene") ||
+                        lowerName.contains("camphene") || lowerName.contains("propane") || lowerName.contains("butane") || lowerName.contains("pentane") ||
+                        lowerName.contains("ethane") || lowerName.contains("cyclohexane") || lowerName.contains("cyclopentane") || lowerName.contains("methane") -> "Terpenes & Hydrocarbons"
+
+                else -> "Inorganics"
+            }
         }
 
         fun buildWebUrl(name: String): String {

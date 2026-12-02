@@ -19,7 +19,8 @@ data class SpectrumEntity(
     val importedAt: Long = System.currentTimeMillis(),
     val favorite: Boolean = false,
     val pointCount: Int = 0,
-    val webUrl: String = ""
+    val webUrl: String = "",
+    val category: String = "Inorganics"
 )
 
 @Entity(

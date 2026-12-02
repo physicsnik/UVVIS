@@ -30,12 +30,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val count: StateFlow<Int> = dao.count()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    val spectra: StateFlow<List<SpectrumEntity>> = combine(query, minNm, maxNm, sortBy, onlyFavorites) { q, min, max, sort, favs ->
-        FilterParams(q.trim(), min.toDoubleOrNull(), max.toDoubleOrNull(), sort.name, favs)
+    val selectedCategory = MutableStateFlow<String?>(null)
+
+    val spectra: StateFlow<List<SpectrumEntity>> = combine(query, minNm, maxNm, selectedCategory, sortBy, onlyFavorites) { flows ->
+        val q = flows[0] as String
+        val min = flows[1] as String
+        val max = flows[2] as String
+        val cat = flows[3] as String?
+        val sort = flows[4] as SortOrder
+        val favs = flows[5] as Boolean
+        FilterParams(q.trim(), min.toDoubleOrNull(), max.toDoubleOrNull(), cat, sort.name, favs)
     }.flatMapLatest { params ->
         val qSub = AtlasImporter.formatSubscriptFormula(params.q)
         val qNorm = AtlasImporter.normalizeFormula(params.q)
-        dao.search(qNorm, qSub, params.min, params.max, params.sort).map { list ->
+        dao.search(qNorm, qSub, params.min, params.max, params.category, params.sort).map { list ->
             if (params.onlyFavorites) list.filter { it.favorite } else list
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -83,6 +91,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val q: String,
         val min: Double?,
         val max: Double?,
+        val category: String?,
         val sort: String,
         val onlyFavorites: Boolean
     )
