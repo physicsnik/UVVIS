@@ -1,18 +1,20 @@
-package ch.psi.uvvis
+package com.xx.uvvis
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.viewmodel.compose.viewModel
-import ch.psi.uvvis.ui.AtlasApp
+import androidx.activity.viewModels
+import com.xx.uvvis.ui.AtlasApp
 
 class MainActivity : ComponentActivity() {
+    private val vm: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AtlasApp(viewModel())
+            AtlasApp(vm)
         }
     }
 }

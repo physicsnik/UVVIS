@@ -1,10 +1,10 @@
-package ch.psi.uvvis
+package com.xx.uvvis
 
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import ch.psi.uvvis.data.*
+import com.xx.uvvis.data.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch

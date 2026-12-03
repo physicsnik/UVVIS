@@ -6,10 +6,10 @@ plugins {
 }
 
 android {
-    namespace = "ch.psi.uvvis"
+    namespace = "com.xx.uvvis"
     compileSdk = 35
     defaultConfig {
-        applicationId = "ch.psi.uvvis"
+        applicationId = "com.xx.uvvis"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

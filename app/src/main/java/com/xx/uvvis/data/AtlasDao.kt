@@ -1,4 +1,4 @@
-package ch.psi.uvvis.data
+package com.xx.uvvis.data
 
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow

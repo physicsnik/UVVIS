@@ -1,4 +1,4 @@
-package ch.psi.uvvis.ui
+package com.xx.uvvis.ui
 
 import android.content.Intent
 import android.graphics.Paint
@@ -37,11 +37,11 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ch.psi.uvvis.MainViewModel
-import ch.psi.uvvis.SortOrder
-import ch.psi.uvvis.data.PointEntity
-import ch.psi.uvvis.data.SpectrumEntity
-import ch.psi.uvvis.data.SpectrumWithPoints
+import com.xx.uvvis.MainViewModel
+import com.xx.uvvis.SortOrder
+import com.xx.uvvis.data.PointEntity
+import com.xx.uvvis.data.SpectrumEntity
+import com.xx.uvvis.data.SpectrumWithPoints
 import kotlin.math.log10
 import kotlin.math.pow
 
@@ -159,6 +159,17 @@ fun AtlasApp(vm: MainViewModel) {
                                     onClick = {
                                         showMenu = false
                                         vm.loadSampleData()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Contact Support (physicsnik@gmail.com)") },
+                                    leadingIcon = { Icon(Icons.Default.Email, null) },
+                                    onClick = {
+                                        showMenu = false
+                                        val emailIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:physicsnik@gmail.com")).apply {
+                                            putExtra(Intent.EXTRA_SUBJECT, "UVVis Spec App Feedback")
+                                        }
+                                        context.startActivity(Intent.createChooser(emailIntent, "Send Email"))
                                     }
                                 )
                                 HorizontalDivider()

@@ -42,3 +42,11 @@ The app ships pre-packaged reference datasets sourced from the frozen snapshot o
 
 ### Citation
 > Keller-Rudek, H., Moortgat, G. K., Sander, R., and Sörensen, R. (2013), *The MPI-Mainz UV/VIS Spectral Atlas of Gaseous Molecules of Atmospheric Interest*, Earth System Science Data 5, 365–373. DOI: [10.5194/essd-5-365-2013](https://doi.org/10.5194/essd-5-365-2013).
+
+---
+
+## 📬 Contact & Support
+
+For questions, feedback, or dataset contributions, please contact:
+- **Email**: [physicsnik@gmail.com](mailto:physicsnik@gmail.com)
+- **Repository**: [https://github.com/physicsnik/UVVIS](https://github.com/physicsnik/UVVIS)

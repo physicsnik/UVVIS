@@ -1,4 +1,4 @@
-package ch.psi.uvvis.data
+package com.xx.uvvis.data
 
 import android.content.Context
 import androidx.room.Database

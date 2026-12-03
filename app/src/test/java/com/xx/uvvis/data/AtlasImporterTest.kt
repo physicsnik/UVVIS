@@ -1,4 +1,4 @@
-package ch.psi.uvvis.data
+package com.xx.uvvis.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
