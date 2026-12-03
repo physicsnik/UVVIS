@@ -20,7 +20,8 @@ data class SpectrumEntity(
     val favorite: Boolean = false,
     val pointCount: Int = 0,
     val webUrl: String = "",
-    val category: String = "Inorganics"
+    val category: String = "Inorganics",
+    val domain: String = "UV_VIS"
 )
 
 @Entity(

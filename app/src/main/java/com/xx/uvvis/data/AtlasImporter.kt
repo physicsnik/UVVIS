@@ -131,7 +131,8 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
         val authorYear: String,
         val temperatureK: Double?,
         val webUrl: String = "",
-        val category: String = "Inorganics"
+        val category: String = "Inorganics",
+        val domain: String = "UV_VIS"
     )
 
     companion object {
@@ -196,6 +197,7 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
                 else -> lookupCas(rawFormula, isomerPart)
             }
 
+            val domain = if (lowerName.contains("ir") || lowerName.contains("cm-1") || lowerName.contains("cm1") || lowerName.contains("ftir")) "IR" else "UV_VIS"
             val webUrl = buildWebUrl(name)
             val category = lookupCategory(formattedFormula, speciesName, name)
 
@@ -206,7 +208,8 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
                 authorYear = authorYear,
                 temperatureK = temperatureK,
                 webUrl = webUrl,
-                category = category
+                category = category,
+                domain = domain
             )
         }
 

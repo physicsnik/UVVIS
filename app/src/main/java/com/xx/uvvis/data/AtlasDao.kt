@@ -12,6 +12,7 @@ interface AtlasDao {
         AND (:minNm IS NULL OR wavelengthMaxNm >= :minNm)
         AND (:maxNm IS NULL OR wavelengthMinNm <= :maxNm)
         AND (:category IS NULL OR category = :category)
+        AND (:domain IS NULL OR domain = :domain)
         ORDER BY
             CASE WHEN :sortBy = 'FORMULA' THEN favorite END DESC,
             CASE WHEN :sortBy = 'FORMULA' THEN formula END COLLATE NOCASE ASC,
@@ -21,7 +22,7 @@ interface AtlasDao {
             favorite DESC, formula COLLATE NOCASE ASC
         """
     )
-    fun search(q: String, qSub: String, minNm: Double?, maxNm: Double?, category: String?, sortBy: String = "FORMULA"): Flow<List<SpectrumEntity>>
+    fun search(q: String, qSub: String, minNm: Double?, maxNm: Double?, category: String?, domain: String?, sortBy: String = "FORMULA"): Flow<List<SpectrumEntity>>
 
     @Query("SELECT * FROM spectra WHERE id = :id")
     fun getSpectrum(id: Long): Flow<SpectrumEntity?>
