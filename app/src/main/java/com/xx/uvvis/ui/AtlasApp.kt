@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -304,12 +305,14 @@ fun AtlasApp(vm: MainViewModel) {
 
 @Composable
 private fun SearchPanel(vm: MainViewModel) {
+    var showAdvancedFilters by remember { mutableStateOf(false) }
     val q by vm.query.collectAsState()
     val min by vm.minNm.collectAsState()
     val max by vm.maxNm.collectAsState()
     val sort by vm.sortBy.collectAsState()
     val favs by vm.onlyFavorites.collectAsState()
     val selectedCategory by vm.selectedCategory.collectAsState()
+    val selectedDomain by vm.selectedDomain.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
     val categories = listOf("Inorganics", "Halocarbons", "Carbonyls & VOCs", "Aromatics", "Terpenes & Hydrocarbons")
@@ -332,85 +335,29 @@ private fun SearchPanel(vm: MainViewModel) {
             shape = RoundedCornerShape(12.dp)
         )
 
-        // Chemical Category Filter Chips
+        // Unified Top Toolbar: Domain Chips + Favorites + Advanced Filters Toggle
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            FilterChip(
-                selected = selectedCategory == null,
-                onClick = { vm.selectedCategory.value = null },
-                label = { Text("All Families") }
-            )
-            categories.forEach { cat ->
-                FilterChip(
-                    selected = selectedCategory == cat,
-                    onClick = {
-                        vm.selectedCategory.value = if (selectedCategory == cat) null else cat
-                    },
-                    label = { Text(cat) }
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedTextField(
-                value = min,
-                onValueChange = { vm.minNm.value = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Min nm") },
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp)
+            FilterChip(
+                selected = selectedDomain == null,
+                onClick = { vm.selectedDomain.value = null },
+                label = { Text("All Types") }
             )
-
-            OutlinedTextField(
-                value = max,
-                onValueChange = { vm.maxNm.value = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Max nm") },
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp)
+            FilterChip(
+                selected = selectedDomain == "UV_VIS",
+                onClick = { vm.selectedDomain.value = if (selectedDomain == "UV_VIS") null else "UV_VIS" },
+                label = { Text("UV/Vis") }
             )
-
-            Box {
-                OutlinedButton(
-                    onClick = { showSortMenu = true },
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        when (sort) {
-                            SortOrder.FORMULA -> "Formula"
-                            SortOrder.WAVELENGTH -> "λ Range"
-                            SortOrder.TEMP -> "Temp K"
-                            SortOrder.DATE -> "Date"
-                        }
-                    )
-                }
-
-                DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
-                    DropdownMenuItem(text = { Text("Sort by Formula") }, onClick = { vm.sortBy.value = SortOrder.FORMULA; showSortMenu = false })
-                    DropdownMenuItem(text = { Text("Sort by Min Wavelength") }, onClick = { vm.sortBy.value = SortOrder.WAVELENGTH; showSortMenu = false })
-                    DropdownMenuItem(text = { Text("Sort by Temperature") }, onClick = { vm.sortBy.value = SortOrder.TEMP; showSortMenu = false })
-                    DropdownMenuItem(text = { Text("Sort by Date Added") }, onClick = { vm.sortBy.value = SortOrder.DATE; showSortMenu = false })
-                }
-            }
-        }
-
-        // Quick Band Filter Chips
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+            FilterChip(
+                selected = selectedDomain == "IR",
+                onClick = { vm.selectedDomain.value = if (selectedDomain == "IR") null else "IR" },
+                label = { Text("IR") }
+            )
             FilterChip(
                 selected = favs,
                 onClick = { vm.onlyFavorites.value = !favs },
@@ -425,72 +372,161 @@ private fun SearchPanel(vm: MainViewModel) {
                 }
             )
 
-            FilterChip(
-                selected = min == "100" && max == "280",
-                onClick = {
-                    if (min == "100" && max == "280") {
-                        vm.minNm.value = ""
-                        vm.maxNm.value = ""
-                    } else {
-                        vm.minNm.value = "100"
-                        vm.maxNm.value = "280"
-                    }
-                },
-                label = { Text("UV-C (100–280nm)") }
-            )
+            OutlinedButton(
+                onClick = { showAdvancedFilters = !showAdvancedFilters },
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if (showAdvancedFilters) "Hide Filters ▴" else "More Filters ▾", style = MaterialTheme.typography.labelSmall)
+            }
+        }
 
-            FilterChip(
-                selected = min == "280" && max == "315",
-                onClick = {
-                    if (min == "280" && max == "315") {
-                        vm.minNm.value = ""
-                        vm.maxNm.value = ""
-                    } else {
-                        vm.minNm.value = "280"
-                        vm.maxNm.value = "315"
+        // Collapsible Advanced Filters Accordion
+        if (showAdvancedFilters) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Chemical Families", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedCategory == null,
+                        onClick = { vm.selectedCategory.value = null },
+                        label = { Text("All Families") }
+                    )
+                    categories.forEach { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = {
+                                vm.selectedCategory.value = if (selectedCategory == cat) null else cat
+                            },
+                            label = { Text(cat) }
+                        )
                     }
-                },
-                label = { Text("UV-B (280–315nm)") }
-            )
+                }
 
-            FilterChip(
-                selected = min == "315" && max == "400",
-                onClick = {
-                    if (min == "315" && max == "400") {
-                        vm.minNm.value = ""
-                        vm.maxNm.value = ""
-                    } else {
-                        vm.minNm.value = "315"
-                        vm.maxNm.value = "400"
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = min,
+                        onValueChange = { vm.minNm.value = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Min nm") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp)
+                    )
+
+                    OutlinedTextField(
+                        value = max,
+                        onValueChange = { vm.maxNm.value = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Max nm") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp)
+                    )
+
+                    Box {
+                        OutlinedButton(
+                            onClick = { showSortMenu = true },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                when (sort) {
+                                    SortOrder.FORMULA -> "Formula"
+                                    SortOrder.WAVELENGTH -> "λ Range"
+                                    SortOrder.TEMP -> "Temp"
+                                    SortOrder.DATE -> "Date"
+                                }
+                            )
+                        }
+
+                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                            DropdownMenuItem(text = { Text("Sort by Formula") }, onClick = { vm.sortBy.value = SortOrder.FORMULA; showSortMenu = false })
+                            DropdownMenuItem(text = { Text("Sort by Min Wavelength") }, onClick = { vm.sortBy.value = SortOrder.WAVELENGTH; showSortMenu = false })
+                            DropdownMenuItem(text = { Text("Sort by Temperature") }, onClick = { vm.sortBy.value = SortOrder.TEMP; showSortMenu = false })
+                            DropdownMenuItem(text = { Text("Sort by Date Added") }, onClick = { vm.sortBy.value = SortOrder.DATE; showSortMenu = false })
+                        }
                     }
-                },
-                label = { Text("UV-A (315–400nm)") }
-            )
+                }
 
-            FilterChip(
-                selected = min == "400" && max == "700",
-                onClick = {
-                    if (min == "400" && max == "700") {
-                        vm.minNm.value = ""
-                        vm.maxNm.value = ""
-                    } else {
-                        vm.minNm.value = "400"
-                        vm.maxNm.value = "700"
-                    }
-                },
-                label = { Text("Visible (400–700nm)") }
-            )
+                Text("Spectral Bands", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = min == "100" && max == "280",
+                        onClick = {
+                            if (min == "100" && max == "280") {
+                                vm.minNm.value = ""
+                                vm.maxNm.value = ""
+                            } else {
+                                vm.minNm.value = "100"
+                                vm.maxNm.value = "280"
+                            }
+                        },
+                        label = { Text("UV-C (100–280nm)") }
+                    )
 
-            if (min.isNotEmpty() || max.isNotEmpty()) {
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        vm.minNm.value = ""
-                        vm.maxNm.value = ""
-                    },
-                    label = { Text("Reset Range") },
-                    leadingIcon = { Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                )
+                    FilterChip(
+                        selected = min == "280" && max == "315",
+                        onClick = {
+                            if (min == "280" && max == "315") {
+                                vm.minNm.value = ""
+                                vm.maxNm.value = ""
+                            } else {
+                                vm.minNm.value = "280"
+                                vm.maxNm.value = "315"
+                            }
+                        },
+                        label = { Text("UV-B (280–315nm)") }
+                    )
+
+                    FilterChip(
+                        selected = min == "315" && max == "400",
+                        onClick = {
+                            if (min == "315" && max == "400") {
+                                vm.minNm.value = ""
+                                vm.maxNm.value = ""
+                            } else {
+                                vm.minNm.value = "315"
+                                vm.maxNm.value = "400"
+                            }
+                        },
+                        label = { Text("UV-A (315–400nm)") }
+                    )
+
+                    FilterChip(
+                        selected = min == "400" && max == "700",
+                        onClick = {
+                            if (min == "400" && max == "700") {
+                                vm.minNm.value = ""
+                                vm.maxNm.value = ""
+                            } else {
+                                vm.minNm.value = "400"
+                                vm.maxNm.value = "700"
+                            }
+                        },
+                        label = { Text("Visible (400–700nm)") }
+                    )
+                }
             }
         }
     }
@@ -658,9 +694,19 @@ private fun SpectrumDetailScreen(
         }
     }
 
+    val isNist = spectrum.authorYear.contains("NIST", ignoreCase = true) || spectrum.sourceFile.contains("NIST", ignoreCase = true)
+    val casClean = spectrum.cas.replace("-", "")
+    val targetUrl = if (isNist) {
+        if (casClean.isNotBlank()) "https://webbook.nist.gov/cgi/cbook.cgi?ID=C$casClean&Units=SI" else "https://webbook.nist.gov/chemistry/"
+    } else {
+        spectrum.webUrl.ifBlank { ATLAS_URL }
+    }
+    val buttonText = if (isNist) "View Original Data File on NIST Chemistry WebBook" else "View Original Data File on MPI-Mainz Atlas"
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(12.dp)
     ) {
         Card(
@@ -756,7 +802,6 @@ private fun SpectrumDetailScreen(
                     )
                 }
 
-                val targetUrl = spectrum.webUrl.ifBlank { ATLAS_URL }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
@@ -767,48 +812,65 @@ private fun SpectrumDetailScreen(
                 ) {
                     Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("View Original Data File on MPI-Mainz Atlas")
+                    Text(buttonText)
                     Spacer(Modifier.width(4.dp))
                     Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
                 }
             }
         }
 
-        PrimaryTabRow(selectedTabIndex = selectedTab, modifier = Modifier.fillMaxWidth()) {
-            Tab(
+        Spacer(Modifier.height(8.dp))
+
+        // Modern Segmented Tab Bar
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            SegmentedButton(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("Spectrum Plot") },
-                icon = { Icon(Icons.AutoMirrored.Filled.ShowChart, contentDescription = null) }
-            )
-            Tab(
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ShowChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Plot")
+            }
+            SegmentedButton(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("Beer-Lambert") },
-                icon = { Icon(Icons.Default.Calculate, contentDescription = null) }
-            )
-            Tab(
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
+            ) {
+                Icon(Icons.Default.Calculate, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Beer-Lambert")
+            }
+            SegmentedButton(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
-                text = { Text("Data Table (${points.size})") },
-                icon = { Icon(Icons.Default.TableChart, contentDescription = null) }
-            )
+                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
+            ) {
+                Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Table (${points.size})")
+            }
         }
 
         Spacer(Modifier.height(8.dp))
 
-        when (selectedTab) {
-            0 -> Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(bottom = 8.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                SpectrumPlotView(points = points, modifier = Modifier.fillMaxSize())
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(420.dp)
+        ) {
+            when (selectedTab) {
+                0 -> Card(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    SpectrumPlotView(points = points, formula = spectrum.formula, modifier = Modifier.fillMaxSize())
+                }
+                1 -> BeerLambertCalculatorView(points = points, modifier = Modifier.fillMaxSize())
+                else -> PointsTableView(points = points, modifier = Modifier.fillMaxSize())
             }
-            1 -> BeerLambertCalculatorView(points = points, modifier = Modifier.weight(1f))
-            else -> PointsTableView(points = points, modifier = Modifier.weight(1f))
         }
     }
 
@@ -1148,14 +1210,51 @@ private fun formatLifetime(seconds: Double): String {
     }
 }
 
+data class IrBandAnnotation(val label: String, val wavelengthNm: Double)
+
+private fun getIrBandAnnotations(formula: String): List<IrBandAnnotation> {
+    val norm = formula.replace("₂", "2").replace("₃", "3").replace("₄", "4").uppercase()
+    return when {
+        norm.contains("CO2") -> listOf(
+            IrBandAnnotation("CO₂ Asym. Stretch (4.26 µm / 2349 cm⁻¹)", 4257.0),
+            IrBandAnnotation("CO₂ Bending (15 µm / 667 cm⁻¹)", 14992.0)
+        )
+        norm.contains("CH4") -> listOf(
+            IrBandAnnotation("CH₄ C-H Stretch (3.31 µm / 3019 cm⁻¹)", 3312.0)
+        )
+        norm.contains("H2O") -> listOf(
+            IrBandAnnotation("H₂O O-H Stretch (2.66 µm / 3756 cm⁻¹)", 2662.0)
+        )
+        norm.contains("CO") && !norm.contains("CO2") -> listOf(
+            IrBandAnnotation("CO Stretch (4.67 µm / 2143 cm⁻¹)", 4666.0)
+        )
+        norm.contains("N2O") -> listOf(
+            IrBandAnnotation("N₂O Asym. Stretch (4.49 µm / 2224 cm⁻¹)", 4496.0)
+        )
+        norm.contains("SO2") -> listOf(
+            IrBandAnnotation("SO₂ Stretch (7.34 µm / 1362 cm⁻¹)", 7342.0)
+        )
+        else -> emptyList()
+    }
+}
+
 @Composable
 private fun SpectrumPlotView(
     points: List<PointEntity>,
+    formula: String = "",
     modifier: Modifier = Modifier
 ) {
     var isLogScale by remember { mutableStateOf(true) }
+    var xUnitMode by remember { mutableIntStateOf(0) } // 0: nm, 1: µm, 2: cm⁻¹
     var hoveredPoint by remember { mutableStateOf<PointEntity?>(null) }
     val density = LocalDensity.current
+    val irBands = remember(formula) { getIrBandAnnotations(formula) }
+
+    val unitLabel = when (xUnitMode) {
+        1 -> "µm"
+        2 -> "cm⁻¹"
+        else -> "nm"
+    }
 
     Column(modifier = modifier.padding(10.dp)) {
         Row(
@@ -1163,10 +1262,15 @@ private fun SpectrumPlotView(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (hoveredPoint != null) {
-                        "λ = ${fmt(hoveredPoint!!.wavelengthNm)} nm   σ = ${"%.3e".format(hoveredPoint!!.value)} cm²/mol"
+                        val xValStr = when (xUnitMode) {
+                            1 -> "${fmt(hoveredPoint!!.wavelengthNm / 1000.0)} µm"
+                            2 -> "${fmt(1e7 / hoveredPoint!!.wavelengthNm)} cm⁻¹"
+                            else -> "${fmt(hoveredPoint!!.wavelengthNm)} nm"
+                        }
+                        "X = $xValStr   σ = ${"%.3e".format(hoveredPoint!!.value)} cm²/mol"
                     } else {
                         "Absorption Cross Section (cm²/molecule)"
                     },
@@ -1175,19 +1279,37 @@ private fun SpectrumPlotView(
                     color = if (hoveredPoint != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = if (hoveredPoint != null) "Tap / Drag on graph to inspect points" else "Touch graph to inspect exact values",
+                    text = if (hoveredPoint != null) "Tap / Drag graph to inspect" else "Touch graph to inspect exact values",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (irBands.isNotEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "IR Bands: " + irBands.joinToString(" • ") { it.label },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Log Y", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.width(4.dp))
-                Switch(
-                    checked = isLogScale,
-                    onCheckedChange = { isLogScale = it }
-                )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    onClick = { xUnitMode = (xUnitMode + 1) % 3 },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(unitLabel, style = MaterialTheme.typography.labelSmall)
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Log Y", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.width(2.dp))
+                    Switch(
+                        checked = isLogScale,
+                        onCheckedChange = { isLogScale = it }
+                    )
+                }
             }
         }
 
@@ -1271,6 +1393,20 @@ private fun SpectrumPlotView(
                     val yVal = ymin + frac * (ymax - ymin)
                     val yPx = mapY(yVal)
                     drawLine(gridColor, Offset(l, yPx), Offset(r, yPx))
+                }
+
+                // Draw IR vibrational band reference lines
+                irBands.forEach { band ->
+                    if (band.wavelengthNm in xmin..xmax) {
+                        val bx = mapX(band.wavelengthNm)
+                        drawLine(
+                            color = Color.Red.copy(alpha = 0.6f),
+                            start = Offset(bx, t),
+                            end = Offset(bx, b),
+                            strokeWidth = 2f,
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+                        )
+                    }
                 }
 
                 // Axes

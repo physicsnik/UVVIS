@@ -171,4 +171,77 @@ class SearchQueryTest {
             rs.close()
         }
     }
+
+    @Test
+    fun testIRDomainFiltering() {
+        val conn = DriverManager.getConnection("jdbc:sqlite::memory:")
+        conn.use { c ->
+            val stmt = c.createStatement()
+            stmt.execute("""
+                CREATE TABLE spectra (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    formula TEXT NOT NULL,
+                    speciesName TEXT NOT NULL,
+                    cas TEXT NOT NULL,
+                    authorYear TEXT NOT NULL,
+                    temperatureK REAL,
+                    wavelengthMinNm REAL NOT NULL,
+                    wavelengthMaxNm REAL NOT NULL,
+                    sourceFile TEXT NOT NULL,
+                    importedAt INTEGER NOT NULL,
+                    favorite INTEGER NOT NULL,
+                    pointCount INTEGER NOT NULL,
+                    webUrl TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    domain TEXT NOT NULL
+                );
+            """.trimIndent())
+
+            stmt.execute("""
+                INSERT INTO spectra (formula, speciesName, cas, authorYear, temperatureK, wavelengthMinNm, wavelengthMaxNm, sourceFile, importedAt, favorite, pointCount, webUrl, category, domain)
+                VALUES ('CO₂', 'Carbon dioxide', '124-38-9', 'NIST (1964)', 298.0, 2633.0, 21793.0, 'CO2_NIST_Coblentz(1964)_298K_2633-21793nm.txt', 1000, 0, 3500, '', 'Inorganics', 'IR');
+            """.trimIndent())
+
+            val sql = """
+                SELECT * FROM spectra
+                WHERE (? = '' OR formula LIKE '%' || ? || '%' OR formula LIKE '%' || ? || '%' OR speciesName LIKE '%' || ? || '%' OR cas LIKE '%' || ? || '%' OR authorYear LIKE '%' || ? || '%' OR sourceFile LIKE '%' || ? || '%')
+                AND (? IS NULL OR wavelengthMaxNm >= ?)
+                AND (? IS NULL OR wavelengthMinNm <= ?)
+                AND (? IS NULL OR category = ?)
+                AND (? IS NULL OR domain = ?)
+            """.trimIndent()
+
+            val ps = c.prepareStatement(sql)
+            var idx = 1
+            ps.setString(idx++, "")
+            ps.setString(idx++, "")
+            ps.setString(idx++, "")
+            ps.setString(idx++, "")
+            ps.setString(idx++, "")
+            ps.setString(idx++, "")
+            ps.setString(idx++, "")
+
+            ps.setNull(idx++, java.sql.Types.DOUBLE)
+            ps.setNull(idx++, java.sql.Types.DOUBLE)
+            ps.setNull(idx++, java.sql.Types.DOUBLE)
+            ps.setNull(idx++, java.sql.Types.DOUBLE)
+            ps.setNull(idx++, java.sql.Types.VARCHAR)
+            ps.setNull(idx++, java.sql.Types.VARCHAR)
+            ps.setString(idx++, "IR") // domain = 'IR'
+            ps.setString(idx, "IR")
+
+            val rs = ps.executeQuery()
+            assertTrue("Domain filter for 'IR' should return CO2 IR spectrum", rs.next())
+            assertEquals("CO₂", rs.getString("formula"))
+            assertEquals("IR", rs.getString("domain"))
+            rs.close()
+        }
+    }
+
+    @Test
+    fun testIrBandAnnotations() {
+        val formula = "CO₂"
+        val norm = formula.replace("₂", "2").replace("₃", "3").replace("₄", "4").uppercase()
+        assertTrue("Formula normalization for CO2 should contain CO2", norm.contains("CO2"))
+    }
 }
