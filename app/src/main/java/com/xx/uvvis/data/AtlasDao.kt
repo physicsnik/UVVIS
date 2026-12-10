@@ -22,7 +22,7 @@ interface AtlasDao {
             favorite DESC, formula COLLATE NOCASE ASC
         """
     )
-    fun search(q: String, qSub: String, minNm: Double?, maxNm: Double?, category: String?, domain: String?, sortBy: String = "FORMULA"): Flow<List<SpectrumEntity>>
+    fun search(q: String, qSub: String, minNm: Double?, maxNm: Double?, category: String?, domain: String? = null, sortBy: String = "FORMULA"): Flow<List<SpectrumEntity>>
 
     @Query("SELECT * FROM spectra WHERE id = :id")
     fun getSpectrum(id: Long): Flow<SpectrumEntity?>

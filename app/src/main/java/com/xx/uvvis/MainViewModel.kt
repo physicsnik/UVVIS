@@ -43,7 +43,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }.flatMapLatest { params ->
         val qSub = AtlasImporter.formatSubscriptFormula(params.q)
         val qNorm = AtlasImporter.normalizeFormula(params.q)
-        dao.search(qNorm, qSub, params.min, params.max, params.category, params.sort).map { list ->
+        dao.search(
+            q = qNorm,
+            qSub = qSub,
+            minNm = params.min,
+            maxNm = params.max,
+            category = params.category,
+            domain = null,
+            sortBy = params.sort
+        ).map { list ->
             if (params.onlyFavorites) list.filter { it.favorite } else list
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

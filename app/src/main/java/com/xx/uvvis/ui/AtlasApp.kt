@@ -399,6 +399,7 @@ private fun SearchPanel(vm: MainViewModel) {
                     DropdownMenuItem(text = { Text("Sort by Formula") }, onClick = { vm.sortBy.value = SortOrder.FORMULA; showSortMenu = false })
                     DropdownMenuItem(text = { Text("Sort by Min Wavelength") }, onClick = { vm.sortBy.value = SortOrder.WAVELENGTH; showSortMenu = false })
                     DropdownMenuItem(text = { Text("Sort by Temperature") }, onClick = { vm.sortBy.value = SortOrder.TEMP; showSortMenu = false })
+                    DropdownMenuItem(text = { Text("Sort by Date Added") }, onClick = { vm.sortBy.value = SortOrder.DATE; showSortMenu = false })
                 }
             }
         }
