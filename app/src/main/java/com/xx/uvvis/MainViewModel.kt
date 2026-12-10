@@ -2,26 +2,33 @@ package com.xx.uvvis
 
 import android.app.Application
 import android.net.Uri
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.xx.uvvis.data.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import androidx.room.withTransaction
+import java.util.concurrent.atomic.AtomicBoolean
 
 enum class SortOrder { FORMULA, WAVELENGTH, TEMP, DATE }
+enum class ThemeMode { AUTO, LIGHT, DARK }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val db = AtlasDatabase.build(app)
     private val dao = db.dao()
     private val importer = AtlasImporter(app, db)
+    private val importOperationRunning = AtomicBoolean(false)
+    private val preferences = app.getSharedPreferences("uvvis_preferences", Context.MODE_PRIVATE)
 
     val query = MutableStateFlow("")
     val minNm = MutableStateFlow("")
     val maxNm = MutableStateFlow("")
     val sortBy = MutableStateFlow(SortOrder.FORMULA)
     val onlyFavorites = MutableStateFlow(false)
+    val themeMode = MutableStateFlow(ThemeMode.AUTO)
 
     val selectedId = MutableStateFlow<Long?>(null)
     val message = MutableStateFlow<String?>(null)
@@ -31,15 +38,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val selectedCategory = MutableStateFlow<String?>(null)
+    val selectedDomain = MutableStateFlow<String?>(null)
 
-    val spectra: StateFlow<List<SpectrumEntity>> = combine(query, minNm, maxNm, selectedCategory, sortBy, onlyFavorites) { flows ->
+    val spectra: StateFlow<List<SpectrumEntity>> = combine(query, minNm, maxNm, selectedCategory, selectedDomain, sortBy, onlyFavorites) { flows ->
         val q = flows[0] as String
         val min = flows[1] as String
         val max = flows[2] as String
         val cat = flows[3] as String?
-        val sort = flows[4] as SortOrder
-        val favs = flows[5] as Boolean
-        FilterParams(q.trim(), min.toDoubleOrNull(), max.toDoubleOrNull(), cat, sort.name, favs)
+        val dom = flows[4] as String?
+        val sort = flows[5] as SortOrder
+        val favs = flows[6] as Boolean
+        FilterParams(q.trim(), min.toDoubleOrNull(), max.toDoubleOrNull(), cat, dom, sort.name, favs)
     }.flatMapLatest { params ->
         val qSub = AtlasImporter.formatSubscriptFormula(params.q)
         val qNorm = AtlasImporter.normalizeFormula(params.q)
@@ -49,7 +58,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             minNm = params.min,
             maxNm = params.max,
             category = params.category,
-            domain = null,
+            domain = params.domain,
             sortBy = params.sort
         ).map { list ->
             if (params.onlyFavorites) list.filter { it.favorite } else list
@@ -100,18 +109,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val min: Double?,
         val max: Double?,
         val category: String?,
+        val domain: String?,
         val sort: String,
         val onlyFavorites: Boolean
     )
 
     init {
+        themeMode.value = try {
+            ThemeMode.valueOf(preferences.getString("themeMode", ThemeMode.AUTO.name) ?: ThemeMode.AUTO.name)
+        } catch (_: IllegalArgumentException) {
+            ThemeMode.AUTO
+        }
+        sortBy.value = try {
+            SortOrder.valueOf(preferences.getString("sortBy", SortOrder.FORMULA.name) ?: SortOrder.FORMULA.name)
+        } catch (_: IllegalArgumentException) {
+            SortOrder.FORMULA
+        }
+        minNm.value = preferences.getString("minNm", "") ?: ""
+        maxNm.value = preferences.getString("maxNm", "") ?: ""
+        onlyFavorites.value = preferences.getBoolean("onlyFavorites", false)
+        selectedCategory.value = preferences.getString("selectedCategory", null)
+        selectedDomain.value = preferences.getString("selectedDomain", null)
+
         viewModelScope.launch {
-            dao.removeDuplicates()
-            val existing = dao.getAllSpectraOnce()
-            existing.forEach { s ->
-                val formatted = AtlasImporter.formatSubscriptFormula(s.formula)
-                if (formatted != s.formula) {
-                    dao.updateSpectrum(s.copy(formula = formatted))
+            themeMode.collect { mode ->
+                preferences.edit().putString("themeMode", mode.name).apply()
+            }
+        }
+        viewModelScope.launch {
+            combine(minNm, maxNm, selectedCategory, selectedDomain, sortBy, onlyFavorites) { values ->
+                values
+            }.collect { values ->
+                preferences.edit()
+                    .putString("minNm", values[0] as String)
+                    .putString("maxNm", values[1] as String)
+                    .putString("selectedCategory", values[2] as String?)
+                    .putString("selectedDomain", values[3] as String?)
+                    .putString("sortBy", (values[4] as SortOrder).name)
+                    .putBoolean("onlyFavorites", values[5] as Boolean)
+                    .apply()
+            }
+        }
+
+        viewModelScope.launch {
+            db.withTransaction {
+                dao.removeDuplicates()
+                val existing = dao.getAllSpectraOnce()
+                existing.forEach { s ->
+                    val formatted = AtlasImporter.formatSubscriptFormula(s.formula)
+                    if (formatted != s.formula) {
+                        dao.updateSpectrum(s.copy(formula = formatted))
+                    }
                 }
             }
             val initialCount = count.first()
@@ -121,29 +169,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun autoPopulateDatabase() = viewModelScope.launch {
+    private suspend fun autoPopulateDatabase() {
+        runImportOperation {
+            val r = importer.importFullOfflineAtlas()
+            if (r.files > 0) {
+                message.value = "Offline UV/Vis Spectral Atlas initialized with ${r.files} spectra (${r.points} points)."
+            }
+        }
+    }
+
+    private suspend fun runImportOperation(operation: suspend () -> Unit) {
+        if (!importOperationRunning.compareAndSet(false, true)) return
         isLoading.value = true
-        val r = importer.importFullOfflineAtlas()
-        isLoading.value = false
-        if (r.files > 0) {
-            message.value = "Offline UV/Vis Spectral Atlas initialized with ${r.files} spectra (${r.points} points)."
+        try {
+            operation()
+        } catch (e: Exception) {
+            message.value = "Import failed: ${e.message ?: "Unknown error"}"
+        } finally {
+            isLoading.value = false
+            importOperationRunning.set(false)
         }
     }
 
     fun importFiles(uris: List<Uri>) = viewModelScope.launch {
         if (uris.isEmpty()) return@launch
-        isLoading.value = true
-        val r = importer.importUris(uris)
-        isLoading.value = false
-        message.value = "Imported ${r.files} file(s), ${r.points} total points." +
-                if (r.errors.isEmpty()) "" else "\nFailed (${r.errors.size}): ${r.errors.first()}"
+        runImportOperation {
+            val r = importer.importUris(uris)
+            message.value = "Imported ${r.files} file(s), ${r.points} total points." +
+                    if (r.errors.isEmpty()) "" else "\nFailed (${r.errors.size}): ${r.errors.first()}"
+        }
     }
 
     fun loadSampleData() = viewModelScope.launch {
-        isLoading.value = true
-        val r = importer.importFullOfflineAtlas()
-        isLoading.value = false
-        message.value = "Loaded ${r.files} offline atlas spectra (${r.points} points)."
+        runImportOperation {
+            val r = importer.importFullOfflineAtlas()
+            message.value = "Loaded ${r.files} offline atlas spectra (${r.points} points)."
+        }
     }
 
     fun toggleFavorite(id: Long) = viewModelScope.launch {
@@ -180,6 +241,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pointsList.forEach { p ->
             sb.append("${p.wavelengthNm},${p.value},${p.error ?: ""}\n")
         }
+        return sb.toString()
+    }
+
+    fun exportJcampDx(spectrum: SpectrumEntity, pointsList: List<PointEntity>): String {
+        val sb = StringBuilder()
+        sb.append("##TITLE=${spectrum.formula} ${spectrum.speciesName}\n")
+        sb.append("##JCAMP-DX=5.01\n")
+        sb.append("##DATA TYPE=UV/VIS SPECTRUM\n")
+        sb.append("##ORIGIN=IRVISUV Export\n")
+        sb.append("##OWNER=IRVISUV\n")
+        sb.append("##XUNITS=NM\n")
+        sb.append("##YUNITS=CROSS SECTION CM2/MOLECULE\n")
+        sb.append("##XLABEL=Wavelength (nm)\n")
+        sb.append("##YLABEL=Cross Section (cm2/molecule)\n")
+        sb.append("##NPOINTS=${pointsList.size}\n")
+        sb.append("##XFACTOR=1.0\n")
+        sb.append("##YFACTOR=1.0\n")
+        sb.append("##XYDATA=(X,Y)\n")
+        pointsList.sortedBy { it.wavelengthNm }.forEach { point ->
+            sb.append("${point.wavelengthNm}\t${point.value}\n")
+        }
+        sb.append("##END=\n")
         return sb.toString()
     }
 }

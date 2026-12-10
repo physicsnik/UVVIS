@@ -1,0 +1,16 @@
+# Formula: CF4
+# Species: Carbon tetrafluoride (CFC-14)
+# CAS: 75-73-0
+# Author: NIST_IR(1975)
+# Temperature: 298 K
+# Source: NIST Quantitative Gas-Phase IR Spectrum - Greenhouse Gas
+# Wavelength_nm CrossSection_Absorbance
+3000.000 0.00e+00
+4000.000 0.00e+00
+5000.000 2.50e-04
+6000.000 1.10e-03
+7000.000 4.20e-02
+7800.000 9.80e-01
+8000.000 8.50e-01
+8500.000 1.20e-01
+9000.000 3.50e-03

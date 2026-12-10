@@ -58,6 +58,10 @@ class DatabaseAssetGeneratorTest {
             """.trimIndent())
 
             stmt.execute("CREATE INDEX IF NOT EXISTS index_points_spectrumId ON points(spectrumId);")
+            stmt.execute("CREATE INDEX IF NOT EXISTS index_spectra_sourceFile ON spectra(sourceFile);")
+            stmt.execute("CREATE INDEX IF NOT EXISTS index_spectra_category ON spectra(category);")
+            stmt.execute("CREATE INDEX IF NOT EXISTS index_spectra_domain ON spectra(domain);")
+            stmt.execute("CREATE INDEX IF NOT EXISTS index_spectra_wavelengthMinNm_wavelengthMaxNm ON spectra(wavelengthMinNm, wavelengthMaxNm);")
 
             // Room Master Table for Room validation
             stmt.execute("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT);")
@@ -88,6 +92,10 @@ class DatabaseAssetGeneratorTest {
                 seenFiles.add(name)
 
                 val lines = file.readLines()
+                val yUnit = lines.firstOrNull { it.uppercase().startsWith("##YUNITS=") }
+                    ?.substringAfter('=')
+                    ?.trim()
+                    .orEmpty()
                 val rows = lines.mapNotNull { line ->
                     val t = line.trim()
                     if (t.isBlank() || t.startsWith("#") || t.startsWith("//") || t.startsWith("!") || t.startsWith("%") || t.startsWith("*")) {
@@ -95,7 +103,10 @@ class DatabaseAssetGeneratorTest {
                     } else {
                         val c = t.split(Regex("[,;\\s]+"))
                         val x = c.getOrNull(0)?.toDoubleOrNull()
-                        val y = c.getOrNull(1)?.toDoubleOrNull()
+                        val rawY = c.getOrNull(1)?.toDoubleOrNull()
+                        val y = if (rawY != null && yUnit.lowercase().contains("logarithm epsilon")) {
+                            java.lang.Math.pow(10.0, rawY) * kotlin.math.ln(10.0) / 6.02214076e23
+                        } else rawY
                         val err = c.getOrNull(2)?.toDoubleOrNull()
                         if (x != null && y != null && x > 0) Triple(x, y, err) else null
                     }

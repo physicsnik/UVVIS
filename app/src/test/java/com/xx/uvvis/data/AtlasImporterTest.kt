@@ -43,4 +43,60 @@ class AtlasImporterTest {
         assertEquals("HNO₃", AtlasImporter.formatSubscriptFormula("HNO3"))
         assertEquals("H₂O", AtlasImporter.formatSubscriptFormula("H2O"))
     }
+
+    @Test
+    fun testParseJcampDxPairedData() {
+        val rows = listOf(
+            "##TITLE=Test",
+            "##XUNITS=NM",
+            "##YUNITS=CROSS SECTION",
+            "##XFACTOR=1",
+            "##YFACTOR=2",
+            "##XYDATA=(X,Y)",
+            "200 3",
+            "250 4",
+            "##END="
+        )
+        val parsed = AtlasImporter.parseJcampDx(rows)
+        assertEquals(2, parsed.size)
+        assertEquals(200.0, parsed[0].first, 0.01)
+        assertEquals(6.0, parsed[0].second, 0.01)
+        assertEquals(250.0, parsed[1].first, 0.01)
+        assertEquals(8.0, parsed[1].second, 0.01)
+    }
+
+    @Test
+    fun testParseJcampDxWavenumberAndXPlus() {
+        val rows = listOf(
+            "##XUNITS=1/CM",
+            "##YUNITS=ABSORBANCE",
+            "##XFACTOR=1",
+            "##YFACTOR=1",
+            "##DELTAX=10",
+            "##XYDATA=(X++(Y..Y))",
+            "2000 1 2 3",
+            "##END="
+        )
+        val parsed = AtlasImporter.parseJcampDx(rows)
+        assertEquals(3, parsed.size)
+        assertEquals(5000.0, parsed[0].first, 0.01)
+        assertEquals(1.0, parsed[0].second, 0.01)
+        assertEquals(4975.124378, parsed[1].first, 0.01)
+    }
+
+    @Test
+    fun testParseJcampDxLogarithmEpsilonConversion() {
+        val rows = listOf(
+            "##XUNITS=Wavelength (nm)",
+            "##YUNITS=Logarithm epsilon",
+            "##XFACTOR=1",
+            "##YFACTOR=1",
+            "##XYDATA=(X,Y)",
+            "300 2",
+            "##END="
+        )
+        val parsed = AtlasImporter.parseJcampDx(rows)
+        assertEquals(300.0, parsed[0].first, 0.01)
+        assertEquals(3.823e-22, parsed[0].second, 1e-24)
+    }
 }

@@ -1,0 +1,16 @@
+# Formula: OH
+# Species: Hydroxyl radical
+# CAS: 3352-57-6
+# Author: MeinelIR(1980)
+# Temperature: 250 K
+# Source: Interstellar Medium & Atmospheric Airglow IR Meinel Bands
+# Wavelength_nm CrossSection_Absorbance
+1400.000 5.00e-19
+1600.000 2.10e-18
+1800.000 8.50e-18
+2000.000 3.40e-17
+2200.000 7.80e-17
+2400.000 1.45e-16
+2600.000 8.20e-17
+2800.000 2.90e-17
+3000.000 6.50e-18

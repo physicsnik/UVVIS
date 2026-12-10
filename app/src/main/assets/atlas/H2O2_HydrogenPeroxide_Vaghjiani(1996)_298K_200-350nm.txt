@@ -1,0 +1,20 @@
+# Hydrogen Peroxide (H2O2) Absorption Cross Section (cm^2/molecule)
+# Source: G. L. Vaghjiani and A. R. Ravishankara, J. Geophys. Res. 101, 3487-3494 (1996) (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+200.0    7.20e-20
+210.0    5.10e-20
+220.0    3.50e-20
+230.0    2.30e-20
+240.0    1.48e-20
+250.0    9.30e-21
+260.0    5.70e-21
+270.0    3.40e-21
+280.0    2.00e-21
+290.0    1.15e-21
+300.0    6.40e-22
+310.0    3.50e-22
+320.0    1.85e-22
+330.0    9.60e-23
+340.0    4.80e-23
+350.0    2.30e-23

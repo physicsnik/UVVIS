@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xx.uvvis.MainViewModel
 import com.xx.uvvis.SortOrder
+import com.xx.uvvis.ThemeMode
 import com.xx.uvvis.data.PointEntity
 import com.xx.uvvis.data.SpectrumEntity
 import com.xx.uvvis.data.SpectrumWithPoints
@@ -84,24 +86,42 @@ fun AtlasApp(vm: MainViewModel) {
     var showMenu by remember { mutableStateOf(false) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
 
+    val themeMode by vm.themeMode.collectAsState()
+    val systemDark = isSystemInDarkTheme()
+    val isDark = when (themeMode) {
+        ThemeMode.AUTO -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+
     val tealPrimary = Color(0xFF006A65)
     val lightSurface = Color(0xFFF7FAF9)
 
-    MaterialTheme(
-        colorScheme = lightColorScheme(
+    val colorScheme = if (isDark) {
+        darkColorScheme(
+            primary = Color(0xFF4DB6AC),
+            secondary = Color(0xFF80CBC4),
+            surface = Color(0xFF121212),
+            surfaceContainer = Color(0xFF1E1E1E),
+            onSurface = Color(0xFFE0E0E0)
+        )
+    } else {
+        lightColorScheme(
             primary = tealPrimary,
             secondary = Color(0xFF4A635F),
             surface = lightSurface,
             surfaceContainer = Color(0xFFEBEFF0)
         )
-    ) {
+    }
+
+    MaterialTheme(colorScheme = colorScheme) {
         Scaffold(
             topBar = {
                 TopAppBar(
                     title = {
                         Column {
                             Text(
-                                text = if (selectedSpectrum != null) selectedSpectrum!!.formula else "UVVis Spec",
+                                text = if (selectedSpectrum != null) selectedSpectrum!!.formula else "IRVISUV Spec",
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -124,7 +144,23 @@ fun AtlasApp(vm: MainViewModel) {
                     },
                     actions = {
                         if (selectedId == null) {
-                            IconButton(onClick = { picker.launch(arrayOf("text/plain", "text/csv", "application/octet-stream", "*/*")) }) {
+                            IconButton(onClick = {
+                                vm.themeMode.value = when (themeMode) {
+                                    ThemeMode.AUTO -> ThemeMode.LIGHT
+                                    ThemeMode.LIGHT -> ThemeMode.DARK
+                                    ThemeMode.DARK -> ThemeMode.AUTO
+                                }
+                            }) {
+                                Icon(
+                                    imageVector = when (themeMode) {
+                                        ThemeMode.LIGHT -> Icons.Default.LightMode
+                                        ThemeMode.DARK -> Icons.Default.DarkMode
+                                        ThemeMode.AUTO -> Icons.Default.BrightnessAuto
+                                    },
+                                    contentDescription = "Theme: ${themeMode.name}"
+                                )
+                            }
+                            IconButton(onClick = { picker.launch(arrayOf("text/plain", "text/csv", "chemical/x-jcamp-dx", "application/octet-stream", "*/*")) }) {
                                 Icon(Icons.Default.FileOpen, contentDescription = "Import spectra files")
                             }
                             IconButton(onClick = { vm.loadSampleData() }) {
@@ -168,10 +204,26 @@ fun AtlasApp(vm: MainViewModel) {
                                     onClick = {
                                         showMenu = false
                                         val emailIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:physicsnik@gmail.com")).apply {
-                                            putExtra(Intent.EXTRA_SUBJECT, "UVVis Spec App Feedback")
+                                            putExtra(Intent.EXTRA_SUBJECT, "IRVISUV Spec App Feedback")
                                         }
                                         context.startActivity(Intent.createChooser(emailIntent, "Send Email"))
                                     }
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Theme: Auto ${if (themeMode == ThemeMode.AUTO) "✓" else ""}") },
+                                    leadingIcon = { Icon(Icons.Default.BrightnessAuto, null) },
+                                    onClick = { vm.themeMode.value = ThemeMode.AUTO; showMenu = false }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Theme: Light ${if (themeMode == ThemeMode.LIGHT) "✓" else ""}") },
+                                    leadingIcon = { Icon(Icons.Default.LightMode, null) },
+                                    onClick = { vm.themeMode.value = ThemeMode.LIGHT; showMenu = false }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Theme: Dark ${if (themeMode == ThemeMode.DARK) "✓" else ""}") },
+                                    leadingIcon = { Icon(Icons.Default.DarkMode, null) },
+                                    onClick = { vm.themeMode.value = ThemeMode.DARK; showMenu = false }
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
@@ -204,7 +256,7 @@ fun AtlasApp(vm: MainViewModel) {
                         SpectrumList(
                             items = spectra,
                             vm = vm,
-                            onImportClick = { picker.launch(arrayOf("text/plain", "text/csv", "application/octet-stream", "*/*")) }
+                            onImportClick = { picker.launch(arrayOf("text/plain", "text/csv", "chemical/x-jcamp-dx", "application/octet-stream", "*/*")) }
                         )
                     }
 
@@ -259,7 +311,7 @@ fun AtlasApp(vm: MainViewModel) {
         if (msg != null) {
             AlertDialog(
                 onDismissRequest = { vm.message.value = null },
-                title = { Text("UVVis Spec") },
+                title = { Text("IRVISUV Spec") },
                 text = { Text(msg!!) },
                 confirmButton = {
                     TextButton(onClick = { vm.message.value = null }) {
@@ -529,6 +581,7 @@ private fun SearchPanel(vm: MainViewModel) {
                 }
             }
         }
+
     }
 }
 
@@ -765,6 +818,19 @@ private fun SpectrumDetailScreen(
                         Icon(Icons.Default.Share, contentDescription = "Share CSV")
                     }
 
+                    IconButton(onClick = {
+                        val jcampData = vm.exportJcampDx(spectrum, points)
+                        val sendIntent = Intent().apply {
+                            action = Intent.ACTION_SEND
+                            putExtra(Intent.EXTRA_TEXT, jcampData)
+                            putExtra(Intent.EXTRA_SUBJECT, "${spectrum.sourceFile.substringBeforeLast('.')}.jdx")
+                            type = "chemical/x-jcamp-dx"
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "Export JCAMP-DX"))
+                    }) {
+                        Icon(Icons.Default.Biotech, contentDescription = "Share JCAMP-DX")
+                    }
+
                     IconButton(onClick = { showDeleteDialog = true }) {
                         Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                     }
@@ -814,7 +880,6 @@ private fun SpectrumDetailScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(buttonText)
                     Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
                 }
             }
         }
@@ -830,27 +895,21 @@ private fun SpectrumDetailScreen(
                 onClick = { selectedTab = 0 },
                 shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
             ) {
-                Icon(Icons.AutoMirrored.Filled.ShowChart, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Plot")
+                Text("Plot", style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
             SegmentedButton(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
                 shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
             ) {
-                Icon(Icons.Default.Calculate, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Beer-Lambert")
+                Text("Calculator", style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
             SegmentedButton(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
                 shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
             ) {
-                Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Table (${points.size})")
+                Text("Table", style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
         }
 
@@ -1169,6 +1228,7 @@ private fun BeerLambertCalculatorView(
                 }
             }
         }
+
     }
 }
 
@@ -1240,20 +1300,36 @@ private fun getIrBandAnnotations(formula: String): List<IrBandAnnotation> {
 
 @Composable
 private fun SpectrumPlotView(
+    modifier: Modifier = Modifier,
     points: List<PointEntity>,
-    formula: String = "",
-    modifier: Modifier = Modifier
+    formula: String = ""
 ) {
     var isLogScale by remember { mutableStateOf(true) }
-    var xUnitMode by remember { mutableIntStateOf(0) } // 0: nm, 1: µm, 2: cm⁻¹
+    var xUnitMode by remember { mutableIntStateOf(0) } // 0 nm, 1 µm, 2 cm⁻¹, 3 THz
     var hoveredPoint by remember { mutableStateOf<PointEntity?>(null) }
     val density = LocalDensity.current
     val irBands = remember(formula) { getIrBandAnnotations(formula) }
+    val peakAnalysis = remember(points) { analyzePeaks(points) }
 
     val unitLabel = when (xUnitMode) {
         1 -> "µm"
         2 -> "cm⁻¹"
+        3 -> "THz"
         else -> "nm"
+    }
+
+    fun convertWavelength(wavelengthNm: Double): Double = when (xUnitMode) {
+        1 -> wavelengthNm / 1000.0
+        2 -> 1e7 / wavelengthNm
+        3 -> 299792.458 / wavelengthNm
+        else -> wavelengthNm
+    }
+
+    fun formatXAxis(wavelengthNm: Double): String = when (xUnitMode) {
+        1 -> "${fmt(wavelengthNm / 1000.0)} µm"
+        2 -> "${fmt(1e7 / wavelengthNm)} cm⁻¹"
+        3 -> "${fmt(299792.458 / wavelengthNm)} THz"
+        else -> "${fmt(wavelengthNm)} nm"
     }
 
     Column(modifier = modifier.padding(10.dp)) {
@@ -1268,6 +1344,7 @@ private fun SpectrumPlotView(
                         val xValStr = when (xUnitMode) {
                             1 -> "${fmt(hoveredPoint!!.wavelengthNm / 1000.0)} µm"
                             2 -> "${fmt(1e7 / hoveredPoint!!.wavelengthNm)} cm⁻¹"
+                            3 -> "${fmt(299792.458 / hoveredPoint!!.wavelengthNm)} THz"
                             else -> "${fmt(hoveredPoint!!.wavelengthNm)} nm"
                         }
                         "X = $xValStr   σ = ${"%.3e".format(hoveredPoint!!.value)} cm²/mol"
@@ -1296,7 +1373,7 @@ private fun SpectrumPlotView(
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(
-                    onClick = { xUnitMode = (xUnitMode + 1) % 3 },
+                    onClick = { xUnitMode = (xUnitMode + 1) % 4 },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(unitLabel, style = MaterialTheme.typography.labelSmall)
@@ -1325,14 +1402,14 @@ private fun SpectrumPlotView(
                     .fillMaxSize()
                     .pointerInput(points, isLogScale) {
                         detectTapGestures { offset ->
-                            val p = findNearestPoint(offset, points, size.width.toFloat(), density.density)
+                            val p = findNearestPoint(offset, points, size.width.toFloat(), density.density, xUnitMode)
                             hoveredPoint = p
                         }
                     }
                     .pointerInput(points, isLogScale) {
                         detectDragGestures { change, _ ->
                             change.consume()
-                            val p = findNearestPoint(change.position, points, size.width.toFloat(), density.density)
+                            val p = findNearestPoint(change.position, points, size.width.toFloat(), density.density, xUnitMode)
                             hoveredPoint = p
                         }
                     }
@@ -1350,7 +1427,7 @@ private fun SpectrumPlotView(
                 val r = size.width - rightPadding
                 val t = topPadding
 
-                val xs = points.map { it.wavelengthNm }
+                val xs = points.map { convertWavelength(it.wavelengthNm) }
                 val rawY = points.map { it.value }
 
                 val ys = if (isLogScale) {
@@ -1397,8 +1474,9 @@ private fun SpectrumPlotView(
 
                 // Draw IR vibrational band reference lines
                 irBands.forEach { band ->
-                    if (band.wavelengthNm in xmin..xmax) {
-                        val bx = mapX(band.wavelengthNm)
+                    val bandX = convertWavelength(band.wavelengthNm)
+                    if (bandX in xmin.coerceAtMost(xmax)..xmin.coerceAtLeast(xmax)) {
+                        val bx = mapX(bandX)
                         drawLine(
                             color = Color.Red.copy(alpha = 0.6f),
                             start = Offset(bx, t),
@@ -1425,7 +1503,13 @@ private fun SpectrumPlotView(
                     val frac = i / numXTicks.toDouble()
                     val xVal = xmin + frac * (xmax - xmin)
                     val xPx = mapX(xVal)
-                    drawContext.canvas.nativeCanvas.drawText("%.0f".format(xVal), xPx - 15f, b + 24f * densityScale, textPaint)
+                    val tickText = when (xUnitMode) {
+                        1 -> "%.2f".format(xVal)
+                        2 -> "%.0f".format(xVal)
+                        3 -> "%.1f".format(xVal)
+                        else -> "%.0f".format(xVal)
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(tickText, xPx - 15f, b + 24f * densityScale, textPaint)
                 }
 
                 for (i in 0..numYTicks) {
@@ -1479,7 +1563,7 @@ private fun SpectrumPlotView(
                 }
 
                 peaks.take(2).forEachIndexed { idx, peak ->
-                    val px = mapX(peak.wavelengthNm)
+                    val px = mapX(convertWavelength(peak.wavelengthNm))
                     val pyVal = if (isLogScale) {
                         if (peak.value > 0) log10(peak.value) else Double.NaN
                     } else peak.value
@@ -1490,7 +1574,12 @@ private fun SpectrumPlotView(
 
                         drawCircle(accentColor, radius = 5f * densityScale, center = Offset(px, py))
 
-                        val labelText = "λ = ${fmt(peak.wavelengthNm)} nm"
+                        val labelText = when (xUnitMode) {
+                            1 -> "λ = ${fmt(peak.wavelengthNm / 1000.0)} µm"
+                            2 -> "ν̃ = ${fmt(1e7 / peak.wavelengthNm)} cm⁻¹"
+                            3 -> "f = ${fmt(299792.458 / peak.wavelengthNm)} THz"
+                            else -> "λ = ${fmt(peak.wavelengthNm)} nm"
+                        }
                         val textWidth = badgeTextPaint.measureText(labelText)
                         val badgeW = textWidth + 10f * densityScale
                         val badgeH = 16f * densityScale
@@ -1521,7 +1610,7 @@ private fun SpectrumPlotView(
 
                 // Draw Hover Crosshair
                 if (hoveredPoint != null) {
-                    val hx = mapX(hoveredPoint!!.wavelengthNm)
+                    val hx = mapX(convertWavelength(hoveredPoint!!.wavelengthNm))
                     val hyVal = if (isLogScale) {
                         if (hoveredPoint!!.value > 0) log10(hoveredPoint!!.value) else Double.NaN
                     } else hoveredPoint!!.value
@@ -1532,6 +1621,37 @@ private fun SpectrumPlotView(
                         drawLine(crossColor, Offset(hx, t), Offset(hx, b), strokeWidth = 2f)
                         drawLine(crossColor, Offset(l, hy), Offset(r, hy), strokeWidth = 2f)
                         drawCircle(crossColor, radius = 6f * densityScale, center = Offset(hx, hy))
+                    }
+                }
+            }
+        }
+        if (peakAnalysis.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Peak Analysis (${peakAnalysis.size})", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    peakAnalysis.take(3).forEach { peak ->
+                        val position = when (xUnitMode) {
+                            1 -> "${fmt(peak.wavelengthNm / 1000.0)} µm"
+                            2 -> "${fmt(1e7 / peak.wavelengthNm)} cm⁻¹"
+                            3 -> "${fmt(299792.458 / peak.wavelengthNm)} THz"
+                            else -> "${fmt(peak.wavelengthNm)} nm"
+                        }
+                        val fwhm = when (xUnitMode) {
+                            1 -> "${fmt(peak.fwhmNm / 1000.0)} µm"
+                            2 -> "${fmt(kotlin.math.abs(1e7 / peak.wavelengthNm - 1e7 / (peak.wavelengthNm + peak.fwhmNm)))} cm⁻¹"
+                            3 -> "${fmt(299792.458 * peak.fwhmNm / (peak.wavelengthNm * (peak.wavelengthNm + peak.fwhmNm)))} THz"
+                            else -> "${fmt(peak.fwhmNm)} nm"
+                        }
+                        Text(
+                            "$position • σ ${"%.3e".format(peak.value)} • FWHM $fwhm • Area ${"%.3e".format(peak.area)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -1833,7 +1953,7 @@ private fun calculateHoverWavelength(
     return xmin + frac * (xmax - xmin)
 }
 
-private fun findNearestPoint(touchPos: Offset, points: List<PointEntity>, totalWidth: Float, densityScale: Float): PointEntity? {
+private fun findNearestPoint(touchPos: Offset, points: List<PointEntity>, totalWidth: Float, densityScale: Float, xUnitMode: Int): PointEntity? {
     if (points.isEmpty()) return null
     val leftPadding = 90f * densityScale
     val rightPadding = 16f * densityScale
@@ -1842,14 +1962,20 @@ private fun findNearestPoint(touchPos: Offset, points: List<PointEntity>, totalW
 
     if (touchPos.x < l || touchPos.x > r) return null
 
-    val xs = points.map { it.wavelengthNm }
+    fun convert(nm: Double): Double = when (xUnitMode) {
+        1 -> nm / 1000.0
+        2 -> 1e7 / nm
+        3 -> 299792.458 / nm
+        else -> nm
+    }
+    val xs = points.map { convert(it.wavelengthNm) }
     val xmin = xs.min()
     val xmax = xs.max()
 
     val frac = ((touchPos.x - l) / (r - l)).coerceIn(0f, 1f)
     val targetX = xmin + frac * (xmax - xmin)
 
-    return points.minByOrNull { kotlin.math.abs(it.wavelengthNm - targetX) }
+    return points.minByOrNull { kotlin.math.abs(convert(it.wavelengthNm) - targetX) }
 }
 
 @Composable
@@ -1998,6 +2124,39 @@ private fun EditMetadataDialog(
 }
 
 private fun fmt(d: Double): String = if (d % 1.0 == 0.0) "%.0f".format(d) else "%.1f".format(d)
+
+private data class PeakAnalysis(
+    val wavelengthNm: Double,
+    val value: Double,
+    val fwhmNm: Double,
+    val area: Double
+)
+
+private fun analyzePeaks(points: List<PointEntity>): List<PeakAnalysis> {
+    val sorted = points.sortedBy { it.wavelengthNm }
+    if (sorted.size < 3) return emptyList()
+    val peaks = findLocalPeaks(sorted.map { it })
+    val maxValue = sorted.maxOf { it.value }
+    val threshold = maxValue * 0.15
+    return peaks.mapNotNull { peak ->
+        val centerIndex = sorted.indexOfFirst { it.spectrumId == peak.spectrumId && it.wavelengthNm == peak.wavelengthNm }
+        if (centerIndex < 0) return@mapNotNull null
+        val halfHeight = peak.value / 2.0
+        var leftIndex = centerIndex
+        while (leftIndex > 0 && sorted[leftIndex].value > halfHeight) leftIndex--
+        var rightIndex = centerIndex
+        while (rightIndex < sorted.lastIndex && sorted[rightIndex].value > halfHeight) rightIndex++
+        val fwhm = if (rightIndex > leftIndex) sorted[rightIndex].wavelengthNm - sorted[leftIndex].wavelengthNm else 0.0
+        val localStart = (leftIndex - 1).coerceAtLeast(0)
+        val localEnd = (rightIndex + 1).coerceAtMost(sorted.lastIndex)
+        var area = 0.0
+        for (i in localStart until localEnd) {
+            val dx = sorted[i + 1].wavelengthNm - sorted[i].wavelengthNm
+            area += (sorted[i].value + sorted[i + 1].value) * 0.5 * dx
+        }
+        if (peak.value >= threshold) PeakAnalysis(peak.wavelengthNm, peak.value, fwhm, area) else null
+    }.sortedByDescending { it.value }
+}
 
 private fun findLocalPeaks(points: List<PointEntity>): List<PointEntity> {
     if (points.size < 3) return points

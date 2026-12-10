@@ -1,0 +1,19 @@
+# Formula: H2
+# Species: Molecular hydrogen
+# CAS: 1333-74-0
+# Author: VUV(1990)
+# Temperature: 100 K
+# Source: Interstellar Medium & Stellar Atmospheres VUV Absorption Spectrum (Lyman-Werner bands)
+# Wavelength_nm CrossSection_Absorbance
+110.000 4.50e-17
+115.000 6.20e-17
+120.000 8.90e-17
+125.000 7.80e-17
+130.000 5.10e-17
+135.000 3.20e-17
+140.000 1.80e-17
+145.000 9.50e-18
+150.000 4.20e-18
+155.000 1.60e-18
+160.000 5.20e-19
+165.000 1.50e-19

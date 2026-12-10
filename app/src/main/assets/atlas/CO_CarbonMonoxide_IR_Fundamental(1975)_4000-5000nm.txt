@@ -1,0 +1,14 @@
+# Formula: CO
+# Species: Carbon monoxide
+# CAS: 630-08-0
+# Author: IR_Fundamental(1975)
+# Temperature: 298 K
+# Source: Protostellar Disks & Exoplanet Atmospheres IR Fundamental Band (4.6 um)
+# Wavelength_nm CrossSection_Absorbance
+4000.000 1.20e-04
+4200.000 8.50e-04
+4400.000 4.20e-03
+4600.000 1.85e-01
+4667.000 9.20e-01
+4800.000 1.40e-01
+5000.000 3.20e-03

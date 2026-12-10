@@ -1,0 +1,15 @@
+# Acetonitrile (CH3CN) Absorption Cross Section (cm^2/molecule)
+# Source: T. Nakayama et al., J. Phys. Chem. A 111, 9553-9559 (2007) (MPI-Mainz UV/VIS Spectral Atlas)
+# Temperature: 298 K
+# Wavelength (nm)    Cross Section (cm^2/molecule)
+150.0    2.50e-18
+155.0    3.10e-18
+160.0    3.80e-18
+165.0    3.40e-18
+170.0    2.50e-18
+175.0    1.60e-18
+180.0    9.20e-19
+185.0    4.80e-19
+190.0    2.20e-19
+195.0    9.50e-20
+200.0    3.80e-20

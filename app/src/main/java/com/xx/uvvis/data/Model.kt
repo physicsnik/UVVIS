@@ -5,7 +5,15 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "spectra")
+@Entity(
+    tableName = "spectra",
+    indices = [
+        Index(value = ["sourceFile"]),
+        Index(value = ["category"]),
+        Index(value = ["domain"]),
+        Index(value = ["wavelengthMinNm", "wavelengthMaxNm"])
+    ]
+)
 data class SpectrumEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val formula: String,

@@ -1,0 +1,22 @@
+# Formula: PAN
+# Species: Peroxyacetyl nitrate
+# CAS: 2278-22-0
+# Author: FTIR(2001)
+# Temperature: 298 K
+# Source: Tropospheric Reservoir Gas FTIR Absorption Spectrum
+# Wavelength_nm CrossSection_Absorbance
+3000.000 2.10e-03
+4000.000 5.80e-03
+5000.000 1.40e-02
+5740.000 8.50e-01
+6000.000 4.20e-01
+7000.000 1.80e-02
+7850.000 6.20e-01
+8500.000 1.10e-01
+9500.000 3.80e-01
+10500.000 7.20e-01
+11500.000 1.50e-01
+12500.000 4.50e-02
+13500.000 1.50e-02
+14500.000 5.00e-03
+15000.000 1.80e-03

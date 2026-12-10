@@ -1,0 +1,18 @@
+# Formula: C2
+# Species: Dicarbon (C2 Swan)
+# CAS: 12070-13-2
+# Author: Astrophysics(1992)
+# Temperature: 3000 K
+# Source: Carbon Stars & Cometary Swan Band Emission Spectrum
+# Wavelength_nm CrossSection_Absorbance
+430.000 5.20e-18
+438.200 6.80e-17
+450.000 1.40e-17
+473.700 8.50e-17
+480.000 2.10e-17
+500.000 8.50e-18
+516.500 1.20e-16
+530.000 1.80e-17
+550.000 7.20e-18
+563.500 9.50e-17
+580.000 2.40e-18

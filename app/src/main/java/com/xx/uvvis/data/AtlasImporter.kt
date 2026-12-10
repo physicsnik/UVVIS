@@ -75,16 +75,20 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
             BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).readLines()
         }
 
-        val rows = rawLines.mapNotNull { line ->
-            val t = line.trim()
-            if (t.isBlank() || t.startsWith("#") || t.startsWith("//") || t.startsWith("!") || t.startsWith("%") || t.startsWith("*")) {
-                null
-            } else {
-                val c = t.split(Regex("[,;\\s]+"))
-                val x = c.getOrNull(0)?.toDoubleOrNull()
-                val y = c.getOrNull(1)?.toDoubleOrNull()
-                val err = c.getOrNull(2)?.toDoubleOrNull()
-                if (x != null && y != null && x > 0) Triple(x, y, err) else null
+        val rows = if (name.lowercase().endsWith(".jdx") || name.lowercase().endsWith(".dx")) {
+            parseJcampDx(rawLines)
+        } else {
+            rawLines.mapNotNull { line ->
+                val t = line.trim()
+                if (t.isBlank() || t.startsWith("#") || t.startsWith("//") || t.startsWith("!") || t.startsWith("%") || t.startsWith("*")) {
+                    null
+                } else {
+                    val c = t.split(Regex("[,;\\s]+"))
+                    val x = c.getOrNull(0)?.toDoubleOrNull()
+                    val y = c.getOrNull(1)?.toDoubleOrNull()
+                    val err = c.getOrNull(2)?.toDoubleOrNull()
+                    if (x != null && y != null && x > 0) Triple(x, y, err) else null
+                }
             }
         }
 
@@ -117,6 +121,75 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
         return sortedRows.size
     }
 
+    fun parseJcampDx(rows: List<String>): List<Triple<Double, Double, Double?>> {
+        val lines = rows
+        var xFactor = 1.0
+        var yFactor = 1.0
+        var xUnit = "nm"
+        var yUnit = ""
+        var deltaX = 1.0
+        var packedXPlus = false
+        val data = mutableListOf<Pair<Double, Double>>()
+        var dataSection = false
+
+        lines.forEach { rawLine ->
+            val line = rawLine.trim()
+            val upper = line.uppercase()
+            if (upper.startsWith("##XFACTOR=")) xFactor = upper.substringAfter('=').trim().toDoubleOrNull() ?: 1.0
+            if (upper.startsWith("##YFACTOR=")) yFactor = upper.substringAfter('=').trim().toDoubleOrNull() ?: 1.0
+            if (upper.startsWith("##DELTAX=")) deltaX = upper.substringAfter('=').trim().toDoubleOrNull() ?: 1.0
+            if (upper.startsWith("##XUNITS=")) xUnit = line.substringAfter('=').trim()
+            if (upper.startsWith("##YUNITS=")) yUnit = line.substringAfter('=').trim()
+            if (upper.startsWith("##XYDATA=") || upper.startsWith("##XYPOINTS=")) {
+                dataSection = true
+                packedXPlus = upper.contains("X++")
+            }
+            if (upper.startsWith("##END=")) dataSection = false
+            if (dataSection && !line.startsWith("##") && line.isNotBlank()) {
+                val body = line.substringBefore("$$")
+                val tokens = body.trim().replace(',', ' ').split(Regex("\\s+"))
+                if (tokens.size >= 2) {
+                    val values = tokens.mapNotNull { it.toDoubleOrNull() }
+                    if (packedXPlus) {
+                        val startX = values.firstOrNull()
+                        if (startX != null) {
+                            values.drop(1).forEachIndexed { index, y ->
+                                val x = (startX + index * deltaX) * xFactor
+                                data += x to y * yFactor
+                            }
+                        }
+                    } else if (values.size >= 2) {
+                        var index = 0
+                        while (index + 1 < values.size) {
+                            val x = values[index] * xFactor
+                            val y = values[index + 1] * yFactor
+                            data += x to y
+                            index += 2
+                        }
+                    }
+                }
+            }
+        }
+
+        val normalized = data.map { (x, y) ->
+            val wavelengthNm = when (xUnit.lowercase()) {
+                "wavenumber", "1/cm", "cm-1", "cm^-1" -> 1e7 / x
+                "micrometer", "micrometers", "um", "µm" -> x * 1000.0
+                "nanometer", "nanometers", "nm" -> x
+                else -> x
+            }
+            val crossSection = when {
+                yUnit.lowercase().contains("logarithm epsilon") ->
+                    java.lang.Math.pow(10.0, y) * kotlin.math.ln(10.0) / 6.02214076e23
+                yUnit.lowercase().contains("epsilon") || yUnit.lowercase().contains("extinction coefficient") ->
+                    y * kotlin.math.ln(10.0) / 6.02214076e23
+                else -> y
+            }
+            Triple(wavelengthNm, crossSection, null)
+        }
+        return normalized
+    }
+
     private fun queryName(uri: Uri): String? {
         context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) return c.getString(0)
@@ -136,6 +209,64 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
     )
 
     companion object {
+        fun parseJcampDx(lines: List<String>): List<Triple<Double, Double, Double?>> {
+            var xFactor = 1.0
+            var yFactor = 1.0
+            var deltaX = 1.0
+            var xUnit = "nm"
+            var yUnit = ""
+            var xPlus = false
+            var dataSection = false
+            val data = mutableListOf<Pair<Double, Double>>()
+            lines.forEach { rawLine ->
+                val line = rawLine.trim()
+                val upper = line.uppercase()
+                if (upper.startsWith("##XFACTOR=")) xFactor = upper.substringAfter('=').trim().toDoubleOrNull() ?: 1.0
+                if (upper.startsWith("##YFACTOR=")) yFactor = upper.substringAfter('=').trim().toDoubleOrNull() ?: 1.0
+                if (upper.startsWith("##DELTAX=")) deltaX = upper.substringAfter('=').trim().toDoubleOrNull() ?: 1.0
+                if (upper.startsWith("##XUNITS=")) xUnit = line.substringAfter('=').trim()
+                if (upper.startsWith("##YUNITS=")) yUnit = line.substringAfter('=').trim()
+                if (upper.startsWith("##XYDATA=") || upper.startsWith("##XYPOINTS=")) {
+                    dataSection = true
+                    xPlus = upper.contains("X++")
+                }
+                if (upper.startsWith("##END=")) dataSection = false
+                if (dataSection && !line.startsWith("##") && line.isNotBlank()) {
+                    val values = line.substringBefore("$$").replace(',', ' ').split(Regex("\\s+")).mapNotNull { it.toDoubleOrNull() }
+                    if (values.isNotEmpty()) {
+                        if (xPlus) {
+                            values.drop(1).forEachIndexed { index, y ->
+                                val x = (values[0] + index * deltaX) * xFactor
+                                data += x to y * yFactor
+                            }
+                        } else {
+                            var i = 0
+                            while (i + 1 < values.size) {
+                                data += values[i] * xFactor to values[i + 1] * yFactor
+                                i += 2
+                            }
+                        }
+                    }
+                }
+            }
+            return data.map { (x, y) ->
+                val wavelengthNm = when (xUnit.lowercase()) {
+                    "wavenumber", "1/cm", "cm-1", "cm^-1" -> if (x > 0) 1e7 / x else x
+                    "micrometer", "micrometers", "um", "µm" -> x * 1000.0
+                    "nanometer", "nanometers", "nm" -> x
+                    else -> x
+                }
+                val crossSection = when {
+                    yUnit.lowercase().contains("logarithm epsilon") ->
+                        java.lang.Math.pow(10.0, y) * kotlin.math.ln(10.0) / 6.02214076e23
+                    yUnit.lowercase().contains("epsilon") || yUnit.lowercase().contains("extinction coefficient") ->
+                        y * kotlin.math.ln(10.0) / 6.02214076e23
+                    else -> y
+                }
+                Triple(wavelengthNm, crossSection, null)
+            }
+        }
+
         fun formatSubscriptFormula(rawFormula: String): String {
             val subscriptMap = mapOf(
                 '0' to '₀', '1' to '₁', '2' to '₂', '3' to '₃', '4' to '₄',
@@ -197,7 +328,7 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
                 else -> lookupCas(rawFormula, isomerPart)
             }
 
-            val domain = if (lowerName.contains("ir") || lowerName.contains("cm-1") || lowerName.contains("cm1") || lowerName.contains("ftir")) "IR" else "UV_VIS"
+            val domain = if (lowerName.contains("ir") || lowerName.contains("cm-1") || lowerName.contains("cm1") || lowerName.contains("ftir") || lowerName.contains("nist")) "IR" else "UV_VIS"
             val webUrl = buildWebUrl(name)
             val category = lookupCategory(formattedFormula, speciesName, name)
 
@@ -326,6 +457,9 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
 
             val norm = normalizeFormula(formula).uppercase().replace(" ", "")
             return when (norm) {
+                "H2" -> "Molecular hydrogen"
+                "CN" -> "Cyanogen radical"
+                "C2" -> "Dicarbon (C2 Swan)"
                 "O3" -> "Ozone"
                 "O2" -> "Oxygen"
                 "O1D" -> "Singlet Oxygen O(1D)"
@@ -369,6 +503,7 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
                 "CF2CL2" -> "CFC-12 (Dichlorodifluoromethane)"
                 "CFCL3" -> "CFC-11 (Trichlorofluoromethane)"
                 "CF3BR" -> "Halon 1301 (Bromotrifluoromethane)"
+                "CF4" -> "Carbon tetrafluoride (CFC-14)"
                 "CH4" -> "Methane"
                 "C2H6" -> "Ethane"
                 "C3H8" -> "Propane"
@@ -460,6 +595,9 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
 
             val norm = normalizeFormula(formula).uppercase().replace(" ", "")
             return when (norm) {
+                "H2" -> "1333-74-0"
+                "CN" -> "20295-55-2"
+                "C2" -> "12070-13-2"
                 "O3" -> "10028-15-6"
                 "O2" -> "7782-44-7"
                 "NO" -> "10102-43-9"
@@ -502,6 +640,7 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
                 "CF2CL2" -> "75-71-8"
                 "CFCL3" -> "75-69-4"
                 "CF3BR" -> "75-63-8"
+                "CF4" -> "75-73-0"
                 "CH4" -> "74-82-8"
                 "C2H6" -> "74-84-0"
                 "C3H8" -> "74-98-6"

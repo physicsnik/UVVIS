@@ -1,0 +1,16 @@
+# Formula: CN
+# Species: Cyanogen radical
+# CAS: 20295-55-2
+# Author: UVViolet(1985)
+# Temperature: 298 K
+# Source: Cometary Coma & Interstellar Cloud UV/Vis Spectrum (Violet System B-X)
+# Wavelength_nm CrossSection_Absorbance
+350.000 2.10e-18
+360.000 4.50e-18
+370.000 1.20e-17
+380.000 4.80e-17
+388.340 9.50e-17
+390.000 7.20e-17
+400.000 2.50e-17
+410.000 6.80e-18
+420.000 1.50e-18
