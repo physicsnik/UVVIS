@@ -1,0 +1,17 @@
+Google Play Data Safety preparation notes — verify against the exact SDK version and Play Console declarations before submission.
+
+The app itself stores spectra, imported spectrum data, favorites, and preferences locally and does not operate an account or app backend.
+
+The Google Mobile Ads SDK is included to display banner ads. The SDK may collect and share data with Google, including:
+- Device or other IDs (including advertising identifiers)
+- App activity such as interactions with the app or ads
+- App info and performance diagnostics
+- IP address, which may be used to infer approximate location
+
+Potential purposes include advertising or marketing, analytics/measurement, fraud prevention, and SDK/service functionality. Handling is subject to Google's policies. The current build uses Google's test ad IDs; this does not remove the need to accurately complete the Play Console Data Safety form for the SDK.
+
+User-selected imports remain on-device unless the user explicitly shares them with another app. No account is required.
+
+Privacy policy: https://physicsnik.github.io/UVVIS/privacy-policy.html
+
+Data deletion: users can clear app data in Android settings or uninstall the app. Google handles deletion and retention for data processed by its services under Google's own policies.
