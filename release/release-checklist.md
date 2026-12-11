@@ -3,6 +3,7 @@
 Before upload:
 
 - Review the privacy policy at https://physicsnik.github.io/UVVIS/privacy-policy.html.
+- Review the Terms of Service at https://physicsnik.github.io/UVVIS/terms-of-service.html.
 - Enable GitHub Pages with the GitHub Actions source in repository Settings > Pages.
 - Complete the Google Play Data safety declaration using `data-safety.txt`.
 - Complete App access and content rating declarations.
