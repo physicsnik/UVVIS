@@ -80,6 +80,7 @@ fun AtlasApp(vm: MainViewModel) {
     val selectedMultiIds by vm.selectedMultiIds.collectAsState()
     val overlayList by vm.overlaySpectraWithPoints.collectAsState()
     var showOverlayDialog by remember { mutableStateOf(false) }
+    var showCollectionsDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -100,23 +101,35 @@ fun AtlasApp(vm: MainViewModel) {
         ThemeMode.DARK -> true
     }
 
-    val tealPrimary = Color(0xFF006A65)
-    val lightSurface = Color(0xFFF7FAF9)
-
     val colorScheme = if (isDark) {
         darkColorScheme(
-            primary = Color(0xFF4DB6AC),
-            secondary = Color(0xFF80CBC4),
-            surface = Color(0xFF121212),
-            surfaceContainer = Color(0xFF1E1E1E),
-            onSurface = Color(0xFFE0E0E0)
+            primary = Color(0xFFB0BEC5),
+            onPrimary = Color(0xFF263238),
+            primaryContainer = Color(0xFF37474F),
+            onPrimaryContainer = Color(0xFFECF0F2),
+            secondary = Color(0xFF90A4AE),
+            onSecondary = Color(0xFF263238),
+            background = Color(0xFF15191C),
+            onBackground = Color(0xFFE6EAEC),
+            surface = Color(0xFF20262B),
+            onSurface = Color(0xFFE6EAEC),
+            onSurfaceVariant = Color(0xFFB0BEC5),
+            surfaceContainer = Color(0xFF293138)
         )
     } else {
         lightColorScheme(
-            primary = tealPrimary,
-            secondary = Color(0xFF4A635F),
-            surface = lightSurface,
-            surfaceContainer = Color(0xFFEBEFF0)
+            primary = Color(0xFF455A64),
+            onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFDCE5E9),
+            onPrimaryContainer = Color(0xFF26363D),
+            secondary = Color(0xFF607D8B),
+            onSecondary = Color(0xFFFFFFFF),
+            background = Color(0xFFF4F6F7),
+            onBackground = Color(0xFF20272B),
+            surface = Color(0xFFFFFFFF),
+            onSurface = Color(0xFF20272B),
+            onSurfaceVariant = Color(0xFF536168),
+            surfaceContainer = Color(0xFFE9EEF0)
         )
     }
 
@@ -178,6 +191,14 @@ fun AtlasApp(vm: MainViewModel) {
                                 Icon(Icons.Default.MoreVert, contentDescription = "Options")
                             }
                             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Saved Collections") },
+                                    leadingIcon = { Icon(Icons.Default.CollectionsBookmark, null) },
+                                    onClick = {
+                                        showMenu = false
+                                        showCollectionsDialog = true
+                                    }
+                                )
                                 DropdownMenuItem(
                                     text = { Text("Show All Offline Spectra ($count)") },
                                     leadingIcon = { Icon(Icons.Default.FormatListNumbered, null) },
@@ -328,8 +349,98 @@ fun AtlasApp(vm: MainViewModel) {
                 onDismiss = { showOverlayDialog = false }
             )
         }
+        if (showCollectionsDialog) {
+            SpectrumCollectionsDialog(vm = vm, onDismiss = { showCollectionsDialog = false })
+        }
         }
     }
+}
+
+@Composable
+fun SpectrumCollectionsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
+    val collections by vm.collections.collectAsState()
+    val selectedIds by vm.selectedMultiIds.collectAsState()
+    val catalog by vm.catalog.collectAsState()
+    val context = LocalContext.current
+    var name by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Spectrum collections") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    if (selectedIds.isEmpty()) "Select spectra in the list, then save them as a collection."
+                    else "${selectedIds.size} selected spectra are ready to save.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Collection name") },
+                    singleLine = true
+                )
+                Button(
+                    onClick = {
+                        vm.saveCollection(name, selectedIds.toList())
+                        name = ""
+                    },
+                    enabled = name.isNotBlank() && selectedIds.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.BookmarkAdd, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Save current selection")
+                }
+                HorizontalDivider()
+                if (collections.isEmpty()) {
+                    Text("No saved collections yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                collections.forEach { collection ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(collection.name, fontWeight = FontWeight.SemiBold)
+                            Text("${collection.spectrumIds.size} spectra", style = MaterialTheme.typography.labelSmall)
+                        }
+                        IconButton(onClick = {
+                            val rows = catalog.filter { it.id in collection.spectrumIds }
+                            val report = buildString {
+                                appendLine("Collection,${collection.name}")
+                                appendLine("Formula,Species,Source,URL")
+                                rows.forEach { appendLine("${it.formula},${it.speciesName},${it.sourceFile},${it.webUrl}") }
+                            }
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/csv"
+                                putExtra(Intent.EXTRA_SUBJECT, "Spectrum collection: ${collection.name}")
+                                putExtra(Intent.EXTRA_TEXT, report)
+                            }
+                            context.startActivity(Intent.createChooser(share, "Share collection"))
+                        }) {
+                            Icon(Icons.Default.Share, contentDescription = "Share ${collection.name}")
+                        }
+                        TextButton(onClick = {
+                            vm.setMultiSelect(collection.spectrumIds.filter { id -> catalog.any { it.id == id } })
+                            onDismiss()
+                        }) {
+                            Text("Load")
+                        }
+                        IconButton(onClick = { vm.deleteCollection(collection.name) }) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete ${collection.name}")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+    )
 }
 
 @Composable

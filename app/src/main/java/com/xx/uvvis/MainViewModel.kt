@@ -15,6 +15,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 enum class SortOrder { FORMULA, WAVELENGTH, TEMP, DATE }
 enum class ThemeMode { AUTO, LIGHT, DARK }
 
+data class SpectrumCollection(val name: String, val spectrumIds: List<Long>)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val db = AtlasDatabase.build(app)
@@ -36,6 +38,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val count: StateFlow<Int> = dao.count()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val catalog: StateFlow<List<SpectrumEntity>> = dao.allSpectra()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _collections = MutableStateFlow<List<SpectrumCollection>>(loadCollections())
+    val collections: StateFlow<List<SpectrumCollection>> = _collections.asStateFlow()
 
     val selectedCategory = MutableStateFlow<String?>(null)
     val selectedDomain = MutableStateFlow<String?>(null)
@@ -90,6 +98,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearMultiSelect() {
         selectedMultiIds.value = emptySet()
         isMultiSelectMode.value = false
+    }
+
+    fun setMultiSelect(ids: List<Long>) {
+        selectedMultiIds.value = ids.toSet()
+        isMultiSelectMode.value = ids.isNotEmpty()
+    }
+
+    fun saveCollection(name: String, ids: List<Long>) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank() || ids.isEmpty()) return
+        val updated = _collections.value.filterNot { it.name.equals(cleanName, ignoreCase = true) } +
+            SpectrumCollection(cleanName, ids.distinct())
+        _collections.value = updated
+        persistCollections(updated)
+    }
+
+    fun deleteCollection(name: String) {
+        val updated = _collections.value.filterNot { it.name == name }
+        _collections.value = updated
+        persistCollections(updated)
+    }
+
+    private fun loadCollections(): List<SpectrumCollection> = try {
+        val array = org.json.JSONArray(preferences.getString("spectrumCollections", "[]"))
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val ids = item.optJSONArray("ids") ?: return@mapNotNull null
+            val parsed = (0 until ids.length()).mapNotNull { ids.optLong(it).takeIf { id -> id > 0L } }
+            item.optString("name").takeIf { it.isNotBlank() }?.let { SpectrumCollection(it, parsed) }
+        }.filter { it.spectrumIds.isNotEmpty() }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun persistCollections(collections: List<SpectrumCollection>) {
+        val array = org.json.JSONArray()
+        collections.forEach { collection ->
+            val ids = org.json.JSONArray()
+            collection.spectrumIds.forEach(ids::put)
+            array.put(org.json.JSONObject().put("name", collection.name).put("ids", ids))
+        }
+        preferences.edit().putString("spectrumCollections", array.toString()).apply()
     }
 
     val overlaySpectraWithPoints: StateFlow<List<SpectrumWithPoints>> = selectedMultiIds.flatMapLatest { ids ->
@@ -210,6 +260,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun quantumYieldFor(spectrumId: Long): Double? =
+        preferences.getString("quantumYield:$spectrumId", null)?.toDoubleOrNull()?.takeIf { it in 0.0..1.0 }
+
+    fun saveQuantumYield(spectrumId: Long, value: Double) {
+        if (spectrumId > 0L && value.isFinite() && value in 0.0..1.0) {
+            preferences.edit().putString("quantumYield:$spectrumId", value.toString()).apply()
+        }
+    }
+
     fun toggleFavorite(id: Long) = viewModelScope.launch {
         dao.toggleFavorite(id)
     }
@@ -240,6 +299,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (spectrum.authorYear.isNotBlank()) sb.append("# Author: ${spectrum.authorYear}\n")
         if (spectrum.temperatureK != null) sb.append("# Temperature: ${spectrum.temperatureK} K\n")
         sb.append("# Source: ${spectrum.sourceFile}\n")
+        sb.append("# Citation: ${buildCitation(spectrum)}\n")
+        sb.append("# Source URL: ${spectrum.webUrl}\n")
         sb.append("Wavelength_nm,CrossSection_cm2_molecule,Error\n")
         pointsList.forEach { p ->
             sb.append("${p.wavelengthNm},${p.value},${p.error ?: ""}\n")
@@ -254,6 +315,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         sb.append("##DATA TYPE=UV/VIS SPECTRUM\n")
         sb.append("##ORIGIN=IRVISUV Export\n")
         sb.append("##OWNER=IRVISUV\n")
+        sb.append("##SOURCE=${spectrum.authorYear} • ${spectrum.sourceFile}\n")
+        if (spectrum.webUrl.isNotBlank()) sb.append("##\$SOURCE_URL=${spectrum.webUrl}\n")
         sb.append("##XUNITS=NM\n")
         sb.append("##YUNITS=CROSS SECTION CM2/MOLECULE\n")
         sb.append("##XLABEL=Wavelength (nm)\n")

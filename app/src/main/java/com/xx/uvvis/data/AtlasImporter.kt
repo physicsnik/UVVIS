@@ -287,6 +287,7 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
             val lowerSpecies = speciesName.lowercase()
 
             return when {
+                normFormula in setOf("CL2", "BR2", "I2") -> "Inorganics"
                 lowerName.contains("cfc") || lowerName.contains("halon") || lowerName.contains("hfc") || lowerName.contains("hcfc") ||
                         normFormula.contains("CL") || normFormula.contains("BR") || normFormula.contains("CF") || normFormula.contains("CH3I") ||
                         normFormula.contains("CH3CL") || normFormula.contains("CH3BR") -> "Halocarbons"
@@ -325,6 +326,14 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
                     "https://www.uv-vis-spectral-atlas-mainz.org/uvvis_data/cross_sections/Nitrogen%20compounds/NO2_Burrows(1998)_220K_230-790nm.txt"
                 lower.contains("hermans") ->
                     "https://www.uv-vis-spectral-atlas-mainz.org/uvvis_data/cross_sections/Sulfur%20compounds/SO2_Hermans(2009)_298K_240-400nm.txt"
+                lower.contains("i2_jpl") ->
+                    "https://www.uv-vis-spectral-atlas-mainz.org/uvvis_data/cross_sections/Halogens%2Bmixed%20halogens/I2_JPL-2010(2011)_295K_185-700nm(rec).txt"
+                lower.contains("br2_iupac") ->
+                    "https://www.uv-vis-spectral-atlas-mainz.org/uvvis_data/cross_sections/Halogens%2Bmixed%20halogens/Br2_IUPAC(2007)_298K_200-500nm(rec).txt"
+                lower.contains("cl2_jpl") ->
+                    "https://www.uv-vis-spectral-atlas-mainz.org/uvvis_data/cross_sections/Halogens%2Bmixed%20halogens/Cl2_JPL-2010(2011)_298K_260-550nm(rec).txt"
+                lower.contains("cl2_hubingernee") ->
+                    "https://www.uv-vis-spectral-atlas-mainz.org/uvvis_data/cross_sections/Halogens%2Bmixed%20halogens/Cl2_HubingerNee(1995)_295K_190-500nm.txt"
                 lower.contains("wilmouth") ->
                     "https://www.uv-vis-spectral-atlas-mainz.org/uvvis_data/cross_sections/Halogen%20compounds/BrO_Wilmouth(1999)_298K_300-385nm.txt"
                 lower.contains("rattigan") ->
@@ -397,6 +406,9 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
                 "H2" -> "Molecular hydrogen"
                 "CN" -> "Cyanogen radical"
                 "C2" -> "Dicarbon (C2 Swan)"
+                "CL2" -> "Chlorine"
+                "BR2" -> "Bromine"
+                "I2" -> "Iodine"
                 "O3" -> "Ozone"
                 "O2" -> "Oxygen"
                 "O1D" -> "Singlet Oxygen O(1D)"
@@ -535,6 +547,9 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
                 "H2" -> "1333-74-0"
                 "CN" -> "20295-55-2"
                 "C2" -> "12070-13-2"
+                "CL2" -> "7782-50-5"
+                "BR2" -> "7726-95-6"
+                "I2" -> "7553-56-2"
                 "O3" -> "10028-15-6"
                 "O2" -> "7782-44-7"
                 "NO" -> "10102-43-9"

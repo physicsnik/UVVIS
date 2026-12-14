@@ -44,6 +44,11 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.xx.uvvis.MainViewModel
+import com.xx.uvvis.buildCitation
+import com.xx.uvvis.integratePhotolysisRate
+import com.xx.uvvis.isRecommendedSpectrum
+import com.xx.uvvis.knownPhotolysisPathways
+import com.xx.uvvis.normalizeChemicalFormula
 import com.xx.uvvis.SortOrder
 import com.xx.uvvis.ThemeMode
 import com.xx.uvvis.data.PointEntity
@@ -432,18 +437,28 @@ fun SpectrumDetailScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
 
     val peakPoint = remember(points) { points.maxByOrNull { it.value } }
+    val catalog by vm.catalog.collectAsState()
+    val relatedSpectra = remember(spectrum.id, spectrum.formula, spectrum.cas, catalog) {
+        catalog.filter { candidate ->
+            candidate.id != spectrum.id &&
+                (candidate.formula == spectrum.formula ||
+                    (spectrum.cas.isNotBlank() && candidate.cas == spectrum.cas))
+        }.take(5)
+    }
+    val uncertaintyCoverage = remember(points) {
+        if (points.isEmpty()) 0 else points.count { it.error != null } * 100 / points.size
+    }
+    val qualityLabel = when {
+        isRecommendedSpectrum(spectrum) -> "Recommended reference"
+        spectrum.sourceFile.contains("NIST", ignoreCase = true) -> "Reference spectrum"
+        else -> "Measured / imported record"
+    }
 
     val estimatedJ = remember(points) {
-        if (points.isEmpty()) null
-        else {
-            val step = if (points.size > 1) points[1].wavelengthNm - points[0].wavelengthNm else 1.0
-            points.sumOf { p ->
-                val flux = estimateActinicFlux(p.wavelengthNm)
-                p.value * flux * step
-            }
-        }
+        integratePhotolysisRate(points, 1.0, 1.0, ::estimateActinicFlux).ratePerSecond
     }
 
     val isNist = spectrum.authorYear.contains("NIST", ignoreCase = true) || spectrum.sourceFile.contains("NIST", ignoreCase = true)
@@ -453,7 +468,6 @@ fun SpectrumDetailScreen(
     } else {
         spectrum.webUrl.ifBlank { ATLAS_URL }
     }
-    val buttonText = if (isNist) "View Original Data File on NIST Chemistry WebBook" else "View Original Data File on MPI-Mainz Atlas"
 
     Column(
         modifier = Modifier
@@ -558,57 +572,99 @@ fun SpectrumDetailScreen(
                     )
                 }
 
-                if (estimatedJ != null && estimatedJ > 1e-12) {
+                if (estimatedJ > 1e-12) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Est. Tropospheric Photolysis J ≈ ${"%.2e".format(estimatedJ)} s⁻¹ (lifetime τ ≈ ${formatLifetime(1.0 / estimatedJ)})",
+                        text = "Reference J (φ=1) ≈ ${"%.2e".format(estimatedJ)} s⁻¹ • τ ≈ ${formatLifetime(1.0 / estimatedJ)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
 
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(buttonText)
-                    Spacer(Modifier.width(4.dp))
+                Text(
+                    "$qualityLabel • uncertainty reported for $uncertaintyCoverage% of points",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Original data", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(buildCitation(spectrum)))
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.FormatQuote, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Copy citation", maxLines = 1)
+                    }
+                }
+                if (relatedSpectra.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Related measurements", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    relatedSpectra.forEach { related ->
+                        TextButton(
+                            onClick = { vm.selectedId.value = related.id },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                text = "${related.formula} • ${related.authorYear} • ${related.temperatureK?.let { "${fmt(it)} K" } ?: "temperature n/a"}",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                val pathways = knownPhotolysisPathways(spectrum.formula)
+                if (pathways.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("Possible primary photolysis channels", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    pathways.forEach { pathway ->
+                        Text(pathway.equation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            pathway.productFormulas.forEach { product ->
+                                val matches = catalog.filter {
+                                    normalizeChemicalFormula(it.formula) == normalizeChemicalFormula(product)
+                                }
+                                if (matches.isEmpty()) {
+                                    AssistChip(onClick = {}, label = { Text("$product • no offline record") })
+                                } else {
+                                    TextButton(onClick = { vm.selectedId.value = matches.first().id }) {
+                                        Text("$product • ${matches.size} spectra")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text("Qualitative reaction links only; branching ratios and quantum yields are not included.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
 
         Spacer(Modifier.height(8.dp))
 
-        // Modern Segmented Tab Bar
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            SegmentedButton(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
-            ) {
-                Text("Plot", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SegmentedButton(selected = selectedTab == 0, onClick = { selectedTab = 0 }, shape = SegmentedButtonDefaults.itemShape(index = 0, count = 4)) {
+                Text("Plot", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
-            SegmentedButton(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
-            ) {
-                Text("Calculator", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            SegmentedButton(selected = selectedTab == 1, onClick = { selectedTab = 1 }, shape = SegmentedButtonDefaults.itemShape(index = 1, count = 4)) {
+                Text("Beer", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
-            SegmentedButton(
-                selected = selectedTab == 2,
-                onClick = { selectedTab = 2 },
-                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
-            ) {
-                Text("Table", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            SegmentedButton(selected = selectedTab == 2, onClick = { selectedTab = 2 }, shape = SegmentedButtonDefaults.itemShape(index = 2, count = 4)) {
+                Text("J-value", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+            SegmentedButton(selected = selectedTab == 3, onClick = { selectedTab = 3 }, shape = SegmentedButtonDefaults.itemShape(index = 3, count = 4)) {
+                Text("Data", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
 
@@ -624,9 +680,45 @@ fun SpectrumDetailScreen(
                     modifier = Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    SpectrumPlotView(points = points, formula = spectrum.formula, modifier = Modifier.fillMaxSize())
+                    var showPlotExportMenu by remember { mutableStateOf(false) }
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxWidth()) {
+                            Text(
+                                "Export plot",
+                                modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Box(Modifier.align(Alignment.CenterEnd)) {
+                                IconButton(onClick = { showPlotExportMenu = true }) {
+                                    Icon(Icons.Default.FileDownload, contentDescription = "Export plot")
+                                }
+                                DropdownMenu(expanded = showPlotExportMenu, onDismissRequest = { showPlotExportMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Share PNG image") },
+                                        onClick = {
+                                            showPlotExportMenu = false
+                                            shareSpectrumPng(context, spectrum, points)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Share SVG vector plot") },
+                                        onClick = {
+                                            showPlotExportMenu = false
+                                            shareSpectrumSvg(context, spectrum, points)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        SpectrumPlotView(
+                            points = points,
+                            formula = spectrum.formula,
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        )
+                    }
                 }
                 1 -> BeerLambertCalculatorView(points = points, modifier = Modifier.fillMaxSize())
+                2 -> PhotolysisAnalysisView(spectrum = spectrum, points = points, vm = vm, modifier = Modifier.fillMaxSize())
                 else -> PointsTableView(points = points, modifier = Modifier.fillMaxSize())
             }
         }

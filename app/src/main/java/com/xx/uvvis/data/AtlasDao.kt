@@ -31,6 +31,9 @@ interface AtlasDao {
     fun getSpectraByIds(ids: List<Long>): Flow<List<SpectrumEntity>>
 
     @Query("SELECT * FROM spectra")
+    fun allSpectra(): Flow<List<SpectrumEntity>>
+
+    @Query("SELECT * FROM spectra")
     suspend fun getAllSpectraOnce(): List<SpectrumEntity>
 
     @Query("SELECT id FROM spectra WHERE sourceFile = :sourceFile LIMIT 1")

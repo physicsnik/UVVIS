@@ -44,6 +44,8 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.xx.uvvis.MainViewModel
+import com.xx.uvvis.integratePhotolysisRate
+import com.xx.uvvis.integrateBandArea
 import com.xx.uvvis.SortOrder
 import com.xx.uvvis.ThemeMode
 import com.xx.uvvis.data.PointEntity
@@ -354,6 +356,101 @@ fun formatLifetime(seconds: Double): String {
     }
 }
 
+@Composable
+fun PhotolysisAnalysisView(
+    spectrum: SpectrumEntity,
+    points: List<PointEntity>,
+    vm: MainViewModel,
+    modifier: Modifier = Modifier
+) {
+    var yieldText by remember(spectrum.id) {
+        mutableStateOf(vm.quantumYieldFor(spectrum.id)?.toString() ?: "")
+    }
+    var fluxScale by remember(spectrum.id) { mutableFloatStateOf(1f) }
+    val parsedYield = yieldText.toDoubleOrNull()?.takeIf { it in 0.0..1.0 }
+    val quantumYield = parsedYield ?: 0.0
+    val result = remember(points, quantumYield, fluxScale) {
+        com.xx.uvvis.integratePhotolysisRate(
+            points = points,
+            quantumYield = quantumYield,
+            fluxScale = fluxScale.toDouble(),
+            fluxAt = ::estimateActinicFlux
+        )
+    }
+    val topContributions = remember(result) {
+        result.contributions.sortedByDescending { it.second }.take(5)
+    }
+
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("Photolysis rate estimate", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            "Supply a wavelength-independent quantum yield. Flux presets scale the app’s approximate reference spectrum; they are not a radiative-transfer model.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = yieldText,
+            onValueChange = { value ->
+                if (value.all { it.isDigit() || it == '.' } && value.count { it == '.' } <= 1) yieldText = value
+            },
+            label = { Text("Quantum yield φ (0–1)") },
+            supportingText = { Text("User supplied, 0–1; saved locally per spectrum and not bundled reference data") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            onClick = { parsedYield?.let { vm.saveQuantumYield(spectrum.id, it) } },
+            enabled = parsedYield != null,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.Save, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Save yield for this spectrum")
+        }
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf("Reference" to 1f, "Low sun" to 0.5f, "Twilight" to 0.1f, "Night" to 0f).forEach { (label, scale) ->
+                FilterChip(
+                    selected = fluxScale == scale,
+                    onClick = { fluxScale = scale },
+                    label = { Text(label) }
+                )
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+            Column(Modifier.padding(12.dp)) {
+                Text(
+                    "J = ${"%.3e".format(result.ratePerSecond)} s⁻¹",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    if (result.ratePerSecond > 0.0) "Lifetime τ ≈ ${formatLifetime(1.0 / result.ratePerSecond)}"
+                    else "No photolysis under the selected flux",
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+        }
+        Text("Largest wavelength contributions", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        if (topContributions.isEmpty()) {
+            Text("No contribution for these inputs.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            topContributions.forEach { (wavelength, contribution) ->
+                val percent = if (result.ratePerSecond > 0.0) contribution / result.ratePerSecond * 100.0 else 0.0
+                Text("${fmt(wavelength)} nm • ${"%.1f".format(percent)}% of J", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
 data class IrBandAnnotation(val label: String, val wavelengthNm: Double)
 
 fun getIrBandAnnotations(formula: String): List<IrBandAnnotation> {
@@ -394,6 +491,8 @@ fun SpectrumPlotView(
     val density = LocalDensity.current
     val irBands = remember(formula) { getIrBandAnnotations(formula) }
     val peakAnalysis = remember(points) { analyzePeaks(points) }
+    val plotPrimaryColor = MaterialTheme.colorScheme.primary
+    val uncertaintyColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)
 
     val unitLabel = when (xUnitMode) {
         1 -> "µm"
@@ -623,7 +722,24 @@ fun SpectrumPlotView(
                 }
 
                 if (started) {
-                    drawPath(path = path, color = Color(0xFF006A65), style = Stroke(width = 3f * densityScale))
+                    drawPath(path = path, color = plotPrimaryColor, style = Stroke(width = 3f * densityScale))
+                }
+
+                if (points.size <= 400) {
+                    points.forEach { point ->
+                        val error = point.error?.takeIf { it > 0.0 } ?: return@forEach
+                        val lower = point.value - error
+                        val upper = point.value + error
+                        if (!isLogScale || lower > 0.0) {
+                            val x = mapX(convertWavelength(point.wavelengthNm))
+                            val yLow = mapY(if (isLogScale) log10(lower) else lower)
+                            val yHigh = mapY(if (isLogScale) log10(upper) else upper)
+                            val errorColor = uncertaintyColor
+                            drawLine(errorColor, Offset(x, yLow), Offset(x, yHigh), strokeWidth = 1.5f * densityScale)
+                            drawLine(errorColor, Offset(x - 3f * densityScale, yLow), Offset(x + 3f * densityScale, yLow), strokeWidth = 1.5f * densityScale)
+                            drawLine(errorColor, Offset(x - 3f * densityScale, yHigh), Offset(x + 3f * densityScale, yHigh), strokeWidth = 1.5f * densityScale)
+                        }
+                    }
                 }
 
                 // Automatic Peak Detection & Callout Badges
@@ -751,7 +867,21 @@ fun OverlaySpectrumDialog(
     onDismiss: () -> Unit
 ) {
     var isLogScale by remember { mutableStateOf(true) }
+    var normalizeEach by remember { mutableStateOf(false) }
+    var commonRange by remember { mutableStateOf(false) }
+    var bandStart by remember { mutableStateOf("300") }
+    var bandEnd by remember { mutableStateOf("400") }
     var hoveredWavelength by remember { mutableStateOf<Double?>(null) }
+    val context = LocalContext.current
+    val lowerBandNm = bandStart.toDoubleOrNull()
+    val upperBandNm = bandEnd.toDoubleOrNull()
+    val bandResults = remember(overlayList, lowerBandNm, upperBandNm) {
+        if (lowerBandNm == null || upperBandNm == null || upperBandNm <= lowerBandNm) emptyList()
+        else overlayList.map { item ->
+            val peak = analyzePeaks(item.points).firstOrNull()
+            Triple(item, peak, integrateBandArea(item.points, lowerBandNm, upperBandNm))
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -778,6 +908,13 @@ fun OverlaySpectrumDialog(
         },
         text = {
             Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(selected = normalizeEach, onClick = { normalizeEach = !normalizeEach }, label = { Text("Normalize peaks") })
+                    FilterChip(selected = commonRange, onClick = { commonRange = !commonRange }, label = { Text("Shared wavelength range") })
+                }
                 // Legend list
                 Row(
                     modifier = Modifier
@@ -826,13 +963,19 @@ fun OverlaySpectrumDialog(
                             )
                             overlayList.forEachIndexed { idx, item ->
                                 val color = OVERLAY_COLORS[idx % OVERLAY_COLORS.size]
-                                val pt = item.points.minByOrNull { kotlin.math.abs(it.wavelengthNm - hoveredWavelength!!) }
+                                val low = item.points.minOfOrNull { it.wavelengthNm }
+                                val high = item.points.maxOfOrNull { it.wavelengthNm }
+                                val pt = if (low != null && high != null && hoveredWavelength!! in low..high) {
+                                    item.points.minByOrNull { kotlin.math.abs(it.wavelengthNm - hoveredWavelength!!) }
+                                } else null
                                 if (pt != null) {
+                                    val peak = item.points.maxOfOrNull { it.value }?.takeIf { it > 0.0 } ?: 1.0
+                                    val inspected = if (normalizeEach) pt.value / peak else pt.value
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(modifier = Modifier.size(8.dp).background(color, shape = androidx.compose.foundation.shape.CircleShape))
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = "${item.entity.formula}: σ = ${"%.3e".format(pt.value)} cm²/mol",
+                                            text = "${item.entity.formula}: ${if (normalizeEach) "relative σ" else "σ"} = ${if (normalizeEach) "%.3f".format(inspected) else "%.3e".format(inspected)}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
@@ -844,6 +987,22 @@ fun OverlaySpectrumDialog(
                     Spacer(Modifier.height(8.dp))
                 }
 
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = bandStart,
+                        onValueChange = { bandStart = it.filter { c -> c.isDigit() || c == '.' } },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Band start nm") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = bandEnd,
+                        onValueChange = { bandEnd = it.filter { c -> c.isDigit() || c == '.' } },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Band end nm") },
+                        singleLine = true
+                    )
+                }
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -853,8 +1012,41 @@ fun OverlaySpectrumDialog(
                     OverlaySpectrumPlot(
                         overlayList = overlayList,
                         isLogScale = isLogScale,
+                        normalizeEach = normalizeEach,
+                        commonRange = commonRange,
+                        hoveredWavelength = hoveredWavelength,
                         onHoverWavelength = { hoveredWavelength = it },
                         modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Batch analysis", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = {
+                        val report = buildString {
+                            appendLine("Spectrum,Source file,Source URL,Peak wavelength nm,Peak cross section,Band area")
+                            bandResults.forEach { (item, peak, area) ->
+                                appendLine("${item.entity.formula} ${item.entity.authorYear},${item.entity.sourceFile},${item.entity.webUrl},${peak?.wavelengthNm ?: ""},${peak?.value ?: ""},$area")
+                            }
+                        }
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/csv"
+                            putExtra(Intent.EXTRA_SUBJECT, "Batch spectral analysis")
+                            putExtra(Intent.EXTRA_TEXT, report)
+                        }
+                        context.startActivity(Intent.createChooser(share, "Share batch analysis"))
+                    }, enabled = bandResults.isNotEmpty()) {
+                        Text("Share CSV")
+                    }
+                }
+                bandResults.take(4).forEach { (item, peak, area) ->
+                    Text(
+                        "${item.entity.formula}: ${peak?.let { "peak ${fmt(it.wavelengthNm)} nm" } ?: "no peak"} • area ${"%.3e".format(area)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -871,28 +1063,38 @@ fun OverlaySpectrumDialog(
 fun OverlaySpectrumPlot(
     overlayList: List<SpectrumWithPoints>,
     isLogScale: Boolean,
+    normalizeEach: Boolean = false,
+    commonRange: Boolean = false,
+    hoveredWavelength: Double? = null,
     onHoverWavelength: (Double?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val sharedMin = overlayList.mapNotNull { it.points.minOfOrNull { point -> point.wavelengthNm } }.maxOrNull()
+    val sharedMax = overlayList.mapNotNull { it.points.maxOfOrNull { point -> point.wavelengthNm } }.minOrNull()
+    val plotList = remember(overlayList, commonRange, sharedMin, sharedMax) {
+        if (commonRange && sharedMin != null && sharedMax != null && sharedMin < sharedMax) {
+            overlayList.map { item -> item.copy(points = item.points.filter { it.wavelengthNm in sharedMin..sharedMax }) }
+        } else overlayList
+    }
 
     Canvas(
         modifier = modifier
-            .pointerInput(overlayList, isLogScale) {
+            .pointerInput(plotList, isLogScale) {
                 detectTapGestures { offset ->
-                    val wl = calculateHoverWavelength(offset.x, overlayList, size.width.toFloat(), density.density)
+                    val wl = calculateHoverWavelength(offset.x, plotList, size.width.toFloat(), density.density)
                     onHoverWavelength(wl)
                 }
             }
-            .pointerInput(overlayList, isLogScale) {
+            .pointerInput(plotList, isLogScale) {
                 detectDragGestures { change, _ ->
                     change.consume()
-                    val wl = calculateHoverWavelength(change.position.x, overlayList, size.width.toFloat(), density.density)
+                    val wl = calculateHoverWavelength(change.position.x, plotList, size.width.toFloat(), density.density)
                     onHoverWavelength(wl)
                 }
             }
     ) {
-        val allPoints = overlayList.flatMap { it.points }
+        val allPoints = plotList.flatMap { it.points }
         if (allPoints.isEmpty()) return@Canvas
 
         val densityScale = density.density
@@ -910,7 +1112,10 @@ fun OverlaySpectrumPlot(
         val xmin = allXs.minOrNull() ?: 200.0
         val xmax = allXs.maxOrNull() ?: 400.0
 
-        val allYsRaw = allPoints.map { it.value }
+        val allYsRaw = plotList.flatMap { item ->
+            val peak = item.points.maxOfOrNull { it.value }?.takeIf { it > 0.0 } ?: 1.0
+            item.points.map { if (normalizeEach) it.value / peak else it.value }
+        }
         val allYs = if (isLogScale) {
             allYsRaw.map { if (it > 0) log10(it) else Double.NaN }.filter { it.isFinite() }
         } else allYsRaw.filter { it.isFinite() }
@@ -977,7 +1182,7 @@ fun OverlaySpectrumPlot(
         }
 
         // Draw curves for each spectrum
-        overlayList.forEachIndexed { idx, item ->
+        plotList.forEachIndexed { idx, item ->
             val color = OVERLAY_COLORS[idx % OVERLAY_COLORS.size]
             val pts = item.points.sortedBy { it.wavelengthNm }
             if (pts.size < 2) return@forEachIndexed
@@ -986,9 +1191,11 @@ fun OverlaySpectrumPlot(
             var started = false
 
             pts.forEach { pt ->
+                val peak = pts.maxOfOrNull { it.value }?.takeIf { it > 0.0 } ?: 1.0
+                val plottedValue = if (normalizeEach) pt.value / peak else pt.value
                 val yVal = if (isLogScale) {
-                    if (pt.value > 0) log10(pt.value) else Double.NaN
-                } else pt.value
+                    if (plottedValue > 0) log10(plottedValue) else Double.NaN
+                } else plottedValue
 
                 if (yVal.isFinite()) {
                     val px = mapX(pt.wavelengthNm)
@@ -1009,6 +1216,10 @@ fun OverlaySpectrumPlot(
                     style = Stroke(width = 3f * densityScale)
                 )
             }
+        }
+        hoveredWavelength?.takeIf { it in xmin..xmax }?.let { wavelength ->
+            val cursorX = mapX(wavelength)
+            drawLine(Color(0xFFCC79A7), Offset(cursorX, t), Offset(cursorX, b), strokeWidth = 2f * densityScale)
         }
     }
 }
