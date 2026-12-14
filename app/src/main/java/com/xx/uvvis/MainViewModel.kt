@@ -152,18 +152,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         viewModelScope.launch {
-            db.withTransaction {
-                dao.removeDuplicates()
-                val existing = dao.getAllSpectraOnce()
-                existing.forEach { s ->
-                    val formatted = AtlasImporter.formatSubscriptFormula(s.formula)
-                    if (formatted != s.formula) {
-                        dao.updateSpectrum(s.copy(formula = formatted))
+            if (!preferences.getBoolean("dataMaintenanceV1Done", false)) {
+                db.withTransaction {
+                    dao.removeDuplicates()
+                    dao.getAllSpectraOnce().forEach { spectrum ->
+                        val formatted = AtlasImporter.formatSubscriptFormula(spectrum.formula)
+                        if (formatted != spectrum.formula) {
+                            dao.updateSpectrum(spectrum.copy(formula = formatted))
+                        }
                     }
                 }
+                preferences.edit().putBoolean("dataMaintenanceV1Done", true).apply()
             }
-            val initialCount = count.first()
-            if (initialCount == 0) {
+
+            // Query Room directly. The StateFlow has an initial value of zero until observed.
+            if (dao.count().first() == 0) {
                 autoPopulateDatabase()
             }
         }

@@ -7,9 +7,9 @@ Before upload:
 - Enable GitHub Pages with the GitHub Actions source in repository Settings > Pages.
 - Complete the Google Play Data safety declaration using `data-safety.txt`.
 - Complete App access and content rating declarations.
-- Upload `IRVISUV-1.1.1-aab-3.aab` to the internal testing track.
+- Upload `IRVISUV-1.1.3-aab-5.aab` to the internal testing track.
 - Confirm package name `com.xx.uvvis`.
-- Confirm version code `3` and version name `1.1.1`.
+- Confirm version code `5` and version name `1.1.3`.
 - Confirm target SDK 36.
 - Upload the 512 x 512 app icon and a 1024 x 500 feature graphic.
 - Upload at least two phone screenshots.

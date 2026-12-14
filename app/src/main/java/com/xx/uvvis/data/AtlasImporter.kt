@@ -121,75 +121,6 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
         return sortedRows.size
     }
 
-    fun parseJcampDx(rows: List<String>): List<Triple<Double, Double, Double?>> {
-        val lines = rows
-        var xFactor = 1.0
-        var yFactor = 1.0
-        var xUnit = "nm"
-        var yUnit = ""
-        var deltaX = 1.0
-        var packedXPlus = false
-        val data = mutableListOf<Pair<Double, Double>>()
-        var dataSection = false
-
-        lines.forEach { rawLine ->
-            val line = rawLine.trim()
-            val upper = line.uppercase()
-            if (upper.startsWith("##XFACTOR=")) xFactor = upper.substringAfter('=').trim().toDoubleOrNull() ?: 1.0
-            if (upper.startsWith("##YFACTOR=")) yFactor = upper.substringAfter('=').trim().toDoubleOrNull() ?: 1.0
-            if (upper.startsWith("##DELTAX=")) deltaX = upper.substringAfter('=').trim().toDoubleOrNull() ?: 1.0
-            if (upper.startsWith("##XUNITS=")) xUnit = line.substringAfter('=').trim()
-            if (upper.startsWith("##YUNITS=")) yUnit = line.substringAfter('=').trim()
-            if (upper.startsWith("##XYDATA=") || upper.startsWith("##XYPOINTS=")) {
-                dataSection = true
-                packedXPlus = upper.contains("X++")
-            }
-            if (upper.startsWith("##END=")) dataSection = false
-            if (dataSection && !line.startsWith("##") && line.isNotBlank()) {
-                val body = line.substringBefore("$$")
-                val tokens = body.trim().replace(',', ' ').split(Regex("\\s+"))
-                if (tokens.size >= 2) {
-                    val values = tokens.mapNotNull { it.toDoubleOrNull() }
-                    if (packedXPlus) {
-                        val startX = values.firstOrNull()
-                        if (startX != null) {
-                            values.drop(1).forEachIndexed { index, y ->
-                                val x = (startX + index * deltaX) * xFactor
-                                data += x to y * yFactor
-                            }
-                        }
-                    } else if (values.size >= 2) {
-                        var index = 0
-                        while (index + 1 < values.size) {
-                            val x = values[index] * xFactor
-                            val y = values[index + 1] * yFactor
-                            data += x to y
-                            index += 2
-                        }
-                    }
-                }
-            }
-        }
-
-        val normalized = data.map { (x, y) ->
-            val wavelengthNm = when (xUnit.lowercase()) {
-                "wavenumber", "1/cm", "cm-1", "cm^-1" -> 1e7 / x
-                "micrometer", "micrometers", "um", "µm" -> x * 1000.0
-                "nanometer", "nanometers", "nm" -> x
-                else -> x
-            }
-            val crossSection = when {
-                yUnit.lowercase().contains("logarithm epsilon") ->
-                    java.lang.Math.pow(10.0, y) * kotlin.math.ln(10.0) / 6.02214076e23
-                yUnit.lowercase().contains("epsilon") || yUnit.lowercase().contains("extinction coefficient") ->
-                    y * kotlin.math.ln(10.0) / 6.02214076e23
-                else -> y
-            }
-            Triple(wavelengthNm, crossSection, null)
-        }
-        return normalized
-    }
-
     private fun queryName(uri: Uri): String? {
         context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) return c.getString(0)
@@ -249,21 +180,27 @@ class AtlasImporter(private val context: Context, private val db: AtlasDatabase)
                     }
                 }
             }
-            return data.map { (x, y) ->
-                val wavelengthNm = when (xUnit.lowercase()) {
-                    "wavenumber", "1/cm", "cm-1", "cm^-1" -> if (x > 0) 1e7 / x else x
-                    "micrometer", "micrometers", "um", "µm" -> x * 1000.0
-                    "nanometer", "nanometers", "nm" -> x
+            return data.mapNotNull { (x, y) ->
+                val normalizedXUnit = xUnit.lowercase().replace(" ", "")
+                val wavelengthNm = when {
+                    normalizedXUnit in setOf("wavenumber", "1/cm", "cm-1", "cm^-1", "cm⁻¹") ->
+                        if (x > 0.0) 1e7 / x else Double.NaN
+                    normalizedXUnit in setOf("micrometer", "micrometers", "um", "µm", "μm") -> x * 1000.0
                     else -> x
                 }
+                val normalizedYUnit = yUnit.lowercase()
                 val crossSection = when {
-                    yUnit.lowercase().contains("logarithm epsilon") ->
+                    normalizedYUnit.contains("logarithm epsilon") ->
                         java.lang.Math.pow(10.0, y) * kotlin.math.ln(10.0) / 6.02214076e23
-                    yUnit.lowercase().contains("epsilon") || yUnit.lowercase().contains("extinction coefficient") ->
+                    normalizedYUnit.contains("epsilon") || normalizedYUnit.contains("extinction coefficient") ->
                         y * kotlin.math.ln(10.0) / 6.02214076e23
                     else -> y
                 }
-                Triple(wavelengthNm, crossSection, null)
+                if (wavelengthNm.isFinite() && wavelengthNm > 0.0 && crossSection.isFinite()) {
+                    Triple(wavelengthNm, crossSection, null)
+                } else {
+                    null
+                }
             }
         }
 

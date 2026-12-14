@@ -27,11 +27,11 @@ Native Kotlin + Jetpack Compose Android application for fast, offline access to 
 ## 🛠️ Build & Requirements
 
 1. **Android Studio**: Android Studio Ladybug or newer.
-2. **Target SDK**: Android 15 (API 35), Minimum SDK: Android 8.0 (API 26).
+2. **Target SDK**: Android 16 (API 36), Minimum SDK: Android 8.0 (API 26).
 3. **JDK**: Java 17.
 4. **Gradle Build**:
    ```bash
-   ./gradlew assembleDebug testDebugUnitTest
+   ./gradlew assembleDebug testDebugUnitTest connectedDebugAndroidTest
    ```
 
 ---
