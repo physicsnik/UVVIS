@@ -48,7 +48,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val selectedCategory = MutableStateFlow<String?>(null)
     val selectedDomain = MutableStateFlow<String?>(null)
 
-    val spectra: StateFlow<List<SpectrumEntity>> = combine(query, minNm, maxNm, selectedCategory, selectedDomain, sortBy, onlyFavorites) { flows ->
+    val spectra: StateFlow<List<SpectrumEntity>> = combine(
+        query,
+        minNm,
+        maxNm,
+        selectedCategory,
+        selectedDomain,
+        sortBy,
+        onlyFavorites
+    ) { flows: Array<Any?> ->
         val q = flows[0] as String
         val min = flows[1] as String
         val max = flows[2] as String
@@ -297,7 +305,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (spectrum.speciesName.isNotBlank()) sb.append("# Species: ${spectrum.speciesName}\n")
         if (spectrum.cas.isNotBlank()) sb.append("# CAS: ${spectrum.cas}\n")
         if (spectrum.authorYear.isNotBlank()) sb.append("# Author: ${spectrum.authorYear}\n")
-        if (spectrum.temperatureK != null) sb.append("# Temperature: ${spectrum.temperatureK} K\n")
+        spectrum.temperatureK?.let { sb.append("# Temperature: $it K\n") }
         sb.append("# Source: ${spectrum.sourceFile}\n")
         sb.append("# Citation: ${buildCitation(spectrum)}\n")
         sb.append("# Source URL: ${spectrum.webUrl}\n")

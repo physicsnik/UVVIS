@@ -133,3 +133,171 @@ fun buildSpectrumSvg(spectrum: SpectrumEntity, points: List<PointEntity>): Strin
 <text x="$left" y="${height - 8}" font-family="sans-serif" font-size="12">$citation</text>
 </svg>"""
 }
+
+data class PeakInfo(
+    val wavelengthNm: Double,
+    val value: Double,
+    val fwhmNm: Double? = null,
+    val leftHalfWavelengthNm: Double? = null,
+    val rightHalfWavelengthNm: Double? = null,
+    val relativeProminence: Double = 0.0
+)
+
+fun detectPeaks(
+    points: List<PointEntity>,
+    minProminenceFraction: Double = 0.02,
+    maxPeaks: Int = 10
+): List<PeakInfo> {
+    val sorted = points.sortedBy { it.wavelengthNm }
+    if (sorted.size < 3) return emptyList()
+
+    val maxY = sorted.maxOf { it.value }.coerceAtLeast(1e-30)
+    val candidatePeaks = mutableListOf<PeakInfo>()
+
+    for (i in 1 until sorted.size - 1) {
+        val prev = sorted[i - 1].value
+        val curr = sorted[i].value
+        val next = sorted[i + 1].value
+
+        if (curr > prev && curr >= next && curr >= maxY * minProminenceFraction) {
+            val wl = sorted[i].wavelengthNm
+            val halfMax = curr / 2.0
+
+            var leftHalfWl: Double? = null
+            for (j in i - 1 downTo 0) {
+                if (sorted[j].value <= halfMax) {
+                    val p1 = sorted[j]
+                    val p2 = sorted[j + 1]
+                    val frac = if (p2.value != p1.value) (halfMax - p1.value) / (p2.value - p1.value) else 0.5
+                    leftHalfWl = p1.wavelengthNm + frac * (p2.wavelengthNm - p1.wavelengthNm)
+                    break
+                }
+            }
+
+            var rightHalfWl: Double? = null
+            for (j in i + 1 until sorted.size) {
+                if (sorted[j].value <= halfMax) {
+                    val p1 = sorted[j - 1]
+                    val p2 = sorted[j]
+                    val frac = if (p2.value != p1.value) (halfMax - p1.value) / (p2.value - p1.value) else 0.5
+                    rightHalfWl = p1.wavelengthNm + frac * (p2.wavelengthNm - p1.wavelengthNm)
+                    break
+                }
+            }
+
+            val fwhm = if (leftHalfWl != null && rightHalfWl != null) {
+                (rightHalfWl - leftHalfWl).coerceAtLeast(0.0)
+            } else null
+
+            candidatePeaks.add(
+                PeakInfo(
+                    wavelengthNm = wl,
+                    value = curr,
+                    fwhmNm = fwhm,
+                    leftHalfWavelengthNm = leftHalfWl,
+                    rightHalfWavelengthNm = rightHalfWl,
+                    relativeProminence = curr / maxY
+                )
+            )
+        }
+    }
+
+    return candidatePeaks
+        .sortedByDescending { it.value }
+        .take(maxPeaks)
+        .sortedBy { it.wavelengthNm }
+}
+
+data class DerivativePoint(
+    val wavelengthNm: Double,
+    val value: Double,
+    val d1: Double,
+    val d2: Double
+)
+
+fun computeDerivatives(points: List<PointEntity>): List<DerivativePoint> {
+    val sorted = points.sortedBy { it.wavelengthNm }
+    if (sorted.size < 5) return emptyList()
+
+    val smoothed = sorted.indices.map { i ->
+        val start = (i - 2).coerceAtLeast(0)
+        val end = (i + 2).coerceAtMost(sorted.size - 1)
+        val avg = sorted.subList(start, end + 1).map { it.value }.average()
+        sorted[i].wavelengthNm to avg
+    }
+
+    val result = mutableListOf<DerivativePoint>()
+    for (i in 1 until smoothed.size - 1) {
+        val (xPrev, yPrev) = smoothed[i - 1]
+        val (xCurr, yCurr) = smoothed[i]
+        val (xNext, yNext) = smoothed[i + 1]
+
+        val dxLeft = (xCurr - xPrev).coerceAtLeast(1e-6)
+        val dxRight = (xNext - xCurr).coerceAtLeast(1e-6)
+        val dxAvg = (xNext - xPrev) / 2.0
+
+        val d1 = (yNext - yPrev) / (xNext - xPrev).coerceAtLeast(1e-6)
+        val slopeLeft = (yCurr - yPrev) / dxLeft
+        val slopeRight = (yNext - yCurr) / dxRight
+        val d2 = (slopeRight - slopeLeft) / dxAvg.coerceAtLeast(1e-6)
+
+        result.add(
+            DerivativePoint(
+                wavelengthNm = xCurr,
+                value = yCurr,
+                d1 = d1,
+                d2 = d2
+            )
+        )
+    }
+    return result
+}
+
+fun interpolateTemperatureCrossSections(
+    pointsLowT: List<PointEntity>,
+    tLowK: Double,
+    pointsHighT: List<PointEntity>,
+    tHighK: Double,
+    targetTK: Double
+): List<PointEntity> {
+    if (pointsLowT.isEmpty()) return pointsHighT
+    if (pointsHighT.isEmpty()) return pointsLowT
+    if (tHighK <= tLowK) return pointsLowT
+
+    val sortedLow = pointsLowT.sortedBy { it.wavelengthNm }
+    val sortedHigh = pointsHighT.sortedBy { it.wavelengthNm }
+
+    val minWl = maxOf(sortedLow.first().wavelengthNm, sortedHigh.first().wavelengthNm)
+    val maxWl = minOf(sortedLow.last().wavelengthNm, sortedHigh.last().wavelengthNm)
+
+    fun interpolateValueAt(sorted: List<PointEntity>, wl: Double): Double {
+        val index = sorted.binarySearchBy(wl) { it.wavelengthNm }
+        if (index >= 0) return sorted[index].value
+        val insertion = -index - 1
+        if (insertion == 0) return sorted.first().value
+        if (insertion >= sorted.size) return sorted.last().value
+        val left = sorted[insertion - 1]
+        val right = sorted[insertion]
+        val frac = (wl - left.wavelengthNm) / (right.wavelengthNm - left.wavelengthNm).coerceAtLeast(1e-9)
+        return left.value + frac * (right.value - left.value)
+    }
+
+    val fractionT = (targetTK - tLowK) / (tHighK - tLowK)
+
+    val wavelengths = (sortedLow.map { it.wavelengthNm } + sortedHigh.map { it.wavelengthNm })
+        .filter { it in minWl..maxWl }
+        .distinct()
+        .sorted()
+
+    return wavelengths.map { wl ->
+        val vLow = interpolateValueAt(sortedLow, wl)
+        val vHigh = interpolateValueAt(sortedHigh, wl)
+        val vTarget = (vLow + fractionT * (vHigh - vLow)).coerceAtLeast(0.0)
+        PointEntity(
+            spectrumId = 0L,
+            wavelengthNm = wl,
+            value = vTarget
+        )
+    }
+}
+

@@ -51,4 +51,52 @@ class AnalysisToolsTest {
         assertTrue(svg.contains("Nitrogen &amp; dioxide"))
         assertTrue(svg.contains("<path d="))
     }
+
+    @Test
+    fun detectPeaksIdentifiesLocalPeakAndFwhm() {
+        val peakPoints = listOf(
+            PointEntity(1, 290.0, 0.0),
+            PointEntity(1, 300.0, 5.0),
+            PointEntity(1, 310.0, 10.0),
+            PointEntity(1, 320.0, 5.0),
+            PointEntity(1, 330.0, 0.0)
+        )
+        val peaks = detectPeaks(peakPoints)
+        assertEquals(1, peaks.size)
+        val peak = peaks.first()
+        assertEquals(310.0, peak.wavelengthNm, 1e-9)
+        assertEquals(10.0, peak.value, 1e-9)
+        assertEquals(20.0, peak.fwhmNm!!, 1e-9)
+    }
+
+    @Test
+    fun computeDerivativesCalculatesDerivatives() {
+        val curvePoints = (0..10).map { i ->
+            PointEntity(1, 300.0 + i * 5.0, (i * 2.0))
+        }
+        val derivatives = computeDerivatives(curvePoints)
+        assertTrue(derivatives.isNotEmpty())
+        assertEquals(0.4, derivatives[2].d1, 0.1)
+    }
+
+    @Test
+    fun interpolateTemperatureCrossSectionsBlendsLowAndHighTempSpectra() {
+        val lowTPoints = listOf(
+            PointEntity(1, 300.0, 2.0),
+            PointEntity(1, 320.0, 2.0)
+        )
+        val highTPoints = listOf(
+            PointEntity(2, 300.0, 4.0),
+            PointEntity(2, 320.0, 4.0)
+        )
+        val interpolated = interpolateTemperatureCrossSections(
+            pointsLowT = lowTPoints,
+            tLowK = 200.0,
+            pointsHighT = highTPoints,
+            tHighK = 300.0,
+            targetTK = 250.0
+        )
+        assertEquals(2, interpolated.size)
+        assertEquals(3.0, interpolated.first().value, 1e-9)
+    }
 }

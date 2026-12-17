@@ -21,6 +21,12 @@ Native Kotlin + Jetpack Compose Android application for fast, offline access to 
 - **Dynamic Theme Mode (Auto, Light, Dark)**: Seamless switching between Auto, Light, and Dark themes with a one-tap top app bar toggle.
 - **Data Table & One-Click Copy**: View raw data points in a searchable table and copy formatted data directly to clipboard.
 - **Custom File Import & Scientific Sharing**: Import ASCII/CSV and JCAMP-DX spectrum files; export data as CSV or JCAMP-DX.
+- **Advanced Spectroscopic Analysis (New in v1.2.0)**:
+  - **Automated Peak Detection & FWHM**: Identifies absorption peak wavelengths ($\lambda_{\text{max}}$), maximum cross-sections, and Full Width at Half Maximum (FWHM).
+  - **Derivative Spectroscopy**: Compute $1^{\text{st}}$ and $2^{\text{nd}}$ derivatives ($d\sigma/d\lambda$, $d^2\sigma/d\lambda^2$) with smoothing to resolve fine vibrational structures.
+  - **Spectral Band Area Integration**: Integrate cross-sections over custom wavelength bands ($\int \sigma(\lambda) d\lambda$).
+  - **Temperature-Dependent Interpolation**: Interpolate cross-sections between different temperature records ($T_{\text{low}}$ to $T_{\text{high}}$).
+  - **Visible Spectrum Color Gradient & Zoom Presets**: Visual color strip ($380–780\text{ nm}$) along the plot axis and quick-zoom buttons for $\text{UV-C}$, $\text{UV-B}$, $\text{UV-A}$, and $\text{Visible}$ bands.
 
 - **Spectrum Provenance & Quality**: Copyable record citations, original-source links, reported uncertainty coverage, uncertainty bars on manageable plots, and related measurements.
 - **Comparison & Batch Analysis**: Normalize overlays per peak, align to the shared wavelength interval, inspect all curves with a shared cursor, integrate custom wavelength bands, and share batch peak/band reports.

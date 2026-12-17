@@ -654,16 +654,19 @@ fun SpectrumDetailScreen(
         Spacer(Modifier.height(8.dp))
 
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            SegmentedButton(selected = selectedTab == 0, onClick = { selectedTab = 0 }, shape = SegmentedButtonDefaults.itemShape(index = 0, count = 4)) {
+            SegmentedButton(selected = selectedTab == 0, onClick = { selectedTab = 0 }, shape = SegmentedButtonDefaults.itemShape(index = 0, count = 5)) {
                 Text("Plot", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
-            SegmentedButton(selected = selectedTab == 1, onClick = { selectedTab = 1 }, shape = SegmentedButtonDefaults.itemShape(index = 1, count = 4)) {
+            SegmentedButton(selected = selectedTab == 1, onClick = { selectedTab = 1 }, shape = SegmentedButtonDefaults.itemShape(index = 1, count = 5)) {
+                Text("Peaks", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+            SegmentedButton(selected = selectedTab == 2, onClick = { selectedTab = 2 }, shape = SegmentedButtonDefaults.itemShape(index = 2, count = 5)) {
                 Text("Beer", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
-            SegmentedButton(selected = selectedTab == 2, onClick = { selectedTab = 2 }, shape = SegmentedButtonDefaults.itemShape(index = 2, count = 4)) {
-                Text("J-value", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            SegmentedButton(selected = selectedTab == 3, onClick = { selectedTab = 3 }, shape = SegmentedButtonDefaults.itemShape(index = 3, count = 5)) {
+                Text("J-val", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
-            SegmentedButton(selected = selectedTab == 3, onClick = { selectedTab = 3 }, shape = SegmentedButtonDefaults.itemShape(index = 3, count = 4)) {
+            SegmentedButton(selected = selectedTab == 4, onClick = { selectedTab = 4 }, shape = SegmentedButtonDefaults.itemShape(index = 4, count = 5)) {
                 Text("Data", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
@@ -717,8 +720,9 @@ fun SpectrumDetailScreen(
                         )
                     }
                 }
-                1 -> BeerLambertCalculatorView(points = points, modifier = Modifier.fillMaxSize())
-                2 -> PhotolysisAnalysisView(spectrum = spectrum, points = points, vm = vm, modifier = Modifier.fillMaxSize())
+                1 -> PeaksAndBandsView(points = points, modifier = Modifier.fillMaxSize())
+                2 -> BeerLambertCalculatorView(points = points, modifier = Modifier.fillMaxSize())
+                3 -> PhotolysisAnalysisView(spectrum = spectrum, points = points, vm = vm, modifier = Modifier.fillMaxSize())
                 else -> PointsTableView(points = points, modifier = Modifier.fillMaxSize())
             }
         }
@@ -759,3 +763,141 @@ fun SpectrumDetailScreen(
         )
     }
 }
+
+@Composable
+fun PeaksAndBandsView(
+    points: List<PointEntity>,
+    modifier: Modifier = Modifier
+) {
+    val peaks = remember(points) { com.xx.uvvis.detectPeaks(points) }
+
+    var lowerBandStr by remember(points) {
+        val min = points.minOfOrNull { it.wavelengthNm } ?: 200.0
+        mutableStateOf(fmt(min))
+    }
+    var upperBandStr by remember(points) {
+        val max = points.maxOfOrNull { it.wavelengthNm } ?: 400.0
+        mutableStateOf(fmt(max))
+    }
+
+    val lowerNm = lowerBandStr.toDoubleOrNull() ?: 0.0
+    val upperNm = upperBandStr.toDoubleOrNull() ?: 0.0
+    val bandArea = remember(points, lowerNm, upperNm) {
+        com.xx.uvvis.integrateBandArea(points, lowerNm, upperNm)
+    }
+
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Automated Peak Detection & FWHM", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (peaks.isEmpty()) {
+            Text("No distinct absorption peaks identified.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Peak (λ_max)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text("Cross Section", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text("FWHM", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                    HorizontalDivider()
+                    peaks.forEach { peak ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("${fmt(peak.wavelengthNm)} nm", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            Text("%.3e".format(peak.value), style = MaterialTheme.typography.bodySmall)
+                            Text(peak.fwhmNm?.let { "${fmt(it)} nm" } ?: "N/A", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+        Text("Spectral Band Area Integration", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            "Integrates cross-section over a wavelength range: ∫ σ(λ) dλ",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = lowerBandStr,
+                onValueChange = { lowerBandStr = it },
+                label = { Text("Lower λ (nm)") },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp)
+            )
+            OutlinedTextField(
+                value = upperBandStr,
+                onValueChange = { upperBandStr = it },
+                label = { Text("Upper λ (nm)") },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp)
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = false,
+                onClick = { lowerBandStr = "100"; upperBandStr = "280" },
+                label = { Text("UV-C (100–280nm)") }
+            )
+            FilterChip(
+                selected = false,
+                onClick = { lowerBandStr = "280"; upperBandStr = "315" },
+                label = { Text("UV-B (280–315nm)") }
+            )
+            FilterChip(
+                selected = false,
+                onClick = { lowerBandStr = "315"; upperBandStr = "400" },
+                label = { Text("UV-A (315–400nm)") }
+            )
+            FilterChip(
+                selected = false,
+                onClick = { lowerBandStr = "400"; upperBandStr = "700" },
+                label = { Text("Visible (400–700nm)") }
+            )
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text("Integrated Band Area:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "%.4e cm² · molecule⁻¹ · nm".format(bandArea),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+        }
+    }
+}
+

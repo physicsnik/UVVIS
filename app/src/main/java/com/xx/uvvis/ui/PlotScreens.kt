@@ -479,6 +479,37 @@ fun getIrBandAnnotations(formula: String): List<IrBandAnnotation> {
     }
 }
 
+fun wavelengthToColor(wavelengthNm: Double): Color {
+    val wl = wavelengthNm.toFloat()
+    return when {
+        wl in 380f..440f -> {
+            val r = (-(wl - 440f) / (440f - 380f)).coerceIn(0f, 1f)
+            Color(0.5f * r + 0.1f, 0.0f, 0.7f * r + 0.3f, 0.85f)
+        }
+        wl in 440f..490f -> {
+            val g = ((wl - 440f) / (490f - 440f)).coerceIn(0f, 1f)
+            Color(0.0f, g, 1.0f, 0.85f)
+        }
+        wl in 490f..510f -> {
+            val r = (-(wl - 510f) / (510f - 490f)).coerceIn(0f, 1f)
+            Color(0.0f, 1.0f, r, 0.85f)
+        }
+        wl in 510f..580f -> {
+            val r = ((wl - 510f) / (580f - 510f)).coerceIn(0f, 1f)
+            Color(r, 1.0f, 0.0f, 0.85f)
+        }
+        wl in 580f..645f -> {
+            val g = (-(wl - 645f) / (645f - 580f)).coerceIn(0f, 1f)
+            Color(1.0f, g, 0.0f, 0.85f)
+        }
+        wl in 645f..780f -> {
+            Color(1.0f, 0.0f, 0.0f, 0.85f)
+        }
+        wl < 380f -> Color(0x667E57C2)
+        else -> Color(0x668D6E63)
+    }
+}
+
 @Composable
 fun SpectrumPlotView(
     modifier: Modifier = Modifier,
@@ -487,12 +518,34 @@ fun SpectrumPlotView(
 ) {
     var isLogScale by remember { mutableStateOf(true) }
     var xUnitMode by remember { mutableIntStateOf(0) } // 0 nm, 1 µm, 2 cm⁻¹, 3 THz
+    var derivativeMode by remember { mutableIntStateOf(0) } // 0 Raw, 1 d1, 2 d2
+    var zoomMinNm by remember { mutableStateOf<Double?>(null) }
+    var zoomMaxNm by remember { mutableStateOf<Double?>(null) }
     var hoveredPoint by remember { mutableStateOf<PointEntity?>(null) }
+
     val density = LocalDensity.current
     val irBands = remember(formula) { getIrBandAnnotations(formula) }
-    val peakAnalysis = remember(points) { analyzePeaks(points) }
     val plotPrimaryColor = MaterialTheme.colorScheme.primary
     val uncertaintyColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)
+
+    val derivativePoints = remember(points) {
+        if (points.size >= 5) com.xx.uvvis.computeDerivatives(points) else emptyList()
+    }
+
+    val activePoints = remember(points, derivativePoints, derivativeMode, zoomMinNm, zoomMaxNm) {
+        val baseList = when (derivativeMode) {
+            1 -> derivativePoints.map { PointEntity(0L, it.wavelengthNm, it.d1) }
+            2 -> derivativePoints.map { PointEntity(0L, it.wavelengthNm, it.d2) }
+            else -> points
+        }
+        if (zoomMinNm != null && zoomMaxNm != null && zoomMaxNm!! > zoomMinNm!!) {
+            baseList.filter { it.wavelengthNm in zoomMinNm!!..zoomMaxNm!! }
+        } else {
+            baseList
+        }
+    }
+
+    val peakAnalysis = remember(activePoints) { analyzePeaks(activePoints) }
 
     val unitLabel = when (xUnitMode) {
         1 -> "µm"
@@ -506,13 +559,6 @@ fun SpectrumPlotView(
         2 -> 1e7 / wavelengthNm
         3 -> 299792.458 / wavelengthNm
         else -> wavelengthNm
-    }
-
-    fun formatXAxis(wavelengthNm: Double): String = when (xUnitMode) {
-        1 -> "${fmt(wavelengthNm / 1000.0)} µm"
-        2 -> "${fmt(1e7 / wavelengthNm)} cm⁻¹"
-        3 -> "${fmt(299792.458 / wavelengthNm)} THz"
-        else -> "${fmt(wavelengthNm)} nm"
     }
 
     Column(modifier = modifier.padding(10.dp)) {
@@ -530,9 +576,13 @@ fun SpectrumPlotView(
                             3 -> "${fmt(299792.458 / hoveredPoint!!.wavelengthNm)} THz"
                             else -> "${fmt(hoveredPoint!!.wavelengthNm)} nm"
                         }
-                        "X = $xValStr   σ = ${"%.3e".format(hoveredPoint!!.value)} cm²/mol"
+                        "X = $xValStr   ${if (derivativeMode == 1) "dσ/dλ" else if (derivativeMode == 2) "d²σ/dλ²" else "σ"} = ${"%.3e".format(hoveredPoint!!.value)}"
                     } else {
-                        "Absorption Cross Section (cm²/molecule)"
+                        when (derivativeMode) {
+                            1 -> "1st Derivative dσ/dλ (cm² molecule⁻¹ nm⁻¹)"
+                            2 -> "2nd Derivative d²σ/dλ² (cm² molecule⁻¹ nm⁻²)"
+                            else -> "Absorption Cross Section (cm²/molecule)"
+                        }
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -566,11 +616,63 @@ fun SpectrumPlotView(
                     Text("Log Y", style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.width(2.dp))
                     Switch(
-                        checked = isLogScale,
-                        onCheckedChange = { isLogScale = it }
+                        checked = isLogScale && derivativeMode == 0,
+                        onCheckedChange = { if (derivativeMode == 0) isLogScale = it }
                     )
                 }
             }
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = derivativeMode == 0,
+                onClick = { derivativeMode = 0 },
+                label = { Text("Raw σ") }
+            )
+            FilterChip(
+                selected = derivativeMode == 1,
+                onClick = { derivativeMode = 1; isLogScale = false },
+                label = { Text("1st Deriv (dσ/dλ)") }
+            )
+            FilterChip(
+                selected = derivativeMode == 2,
+                onClick = { derivativeMode = 2; isLogScale = false },
+                label = { Text("2nd Deriv (d²σ/dλ²)") }
+            )
+            Spacer(Modifier.width(4.dp))
+            FilterChip(
+                selected = zoomMinNm == null,
+                onClick = { zoomMinNm = null; zoomMaxNm = null },
+                label = { Text("Reset Zoom") }
+            )
+            FilterChip(
+                selected = zoomMinNm == 100.0 && zoomMaxNm == 280.0,
+                onClick = { zoomMinNm = 100.0; zoomMaxNm = 280.0 },
+                label = { Text("UV-C") }
+            )
+            FilterChip(
+                selected = zoomMinNm == 280.0 && zoomMaxNm == 315.0,
+                onClick = { zoomMinNm = 280.0; zoomMaxNm = 315.0 },
+                label = { Text("UV-B") }
+            )
+            FilterChip(
+                selected = zoomMinNm == 315.0 && zoomMaxNm == 400.0,
+                onClick = { zoomMinNm = 315.0; zoomMaxNm = 400.0 },
+                label = { Text("UV-A") }
+            )
+            FilterChip(
+                selected = zoomMinNm == 400.0 && zoomMaxNm == 700.0,
+                onClick = { zoomMinNm = 400.0; zoomMaxNm = 700.0 },
+                label = { Text("Visible") }
+            )
         }
 
         Spacer(Modifier.height(4.dp))
@@ -583,21 +685,21 @@ fun SpectrumPlotView(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(points, isLogScale) {
+                    .pointerInput(activePoints, isLogScale) {
                         detectTapGestures { offset ->
-                            val p = findNearestPoint(offset, points, size.width.toFloat(), density.density, xUnitMode)
+                            val p = findNearestPoint(offset, activePoints, size.width.toFloat(), density.density, xUnitMode)
                             hoveredPoint = p
                         }
                     }
-                    .pointerInput(points, isLogScale) {
+                    .pointerInput(activePoints, isLogScale) {
                         detectDragGestures { change, _ ->
                             change.consume()
-                            val p = findNearestPoint(change.position, points, size.width.toFloat(), density.density, xUnitMode)
+                            val p = findNearestPoint(change.position, activePoints, size.width.toFloat(), density.density, xUnitMode)
                             hoveredPoint = p
                         }
                     }
             ) {
-                if (points.size < 2) return@Canvas
+                if (activePoints.size < 2) return@Canvas
 
                 val densityScale = density.density
                 val leftPadding = 90f * densityScale
@@ -670,10 +772,28 @@ fun SpectrumPlotView(
                     }
                 }
 
-                // Axes
+                // Axes & Wavelength Color Strip
                 val axisColor = Color.Gray
                 drawLine(axisColor, Offset(l, t), Offset(l, b), strokeWidth = 2f)
                 drawLine(axisColor, Offset(l, b), Offset(r, b), strokeWidth = 2f)
+
+                if (xUnitMode == 0) {
+                    val stripHeight = 5f * densityScale
+                    val stepPx = 3f * densityScale
+                    var curPx = l
+                    while (curPx < r) {
+                        val nextPx = minOf(curPx + stepPx, r)
+                        val frac = (curPx - l) / (r - l)
+                        val wl = xmin + frac * (xmax - xmin)
+                        val stripColor = wavelengthToColor(wl)
+                        drawRect(
+                            color = stripColor,
+                            topLeft = Offset(curPx, b + 1f),
+                            size = androidx.compose.ui.geometry.Size(nextPx - curPx, stripHeight)
+                        )
+                        curPx = nextPx
+                    }
+                }
 
                 // Axis labels
                 val textPaint = Paint().apply {
