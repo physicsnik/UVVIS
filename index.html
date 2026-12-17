@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="IRVISUV Spec is an offline Android spectral atlas for quantitative UV/Vis and infrared absorption cross-sections of atmospheric and environmental molecules.">
+  <meta property="og:title" content="IRVISUV Spec — Offline Spectral Atlas">
+  <meta property="og:description" content="Explore UV/Vis and infrared spectra, inspect interactive plots, and analyze photolysis — offline on Android.">
+  <meta property="og:image" content="release/feature-graphic-1024x500.png">
+  <title>IRVISUV Spec — Offline UV/Vis &amp; IR Spectral Atlas</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101827;
+      --panel: #182538;
+      --panel-soft: #202f42;
+      --text: #f2f6f8;
+      --muted: #b7c5d1;
+      --mint: #9debd0;
+      --teal: #48c8b4;
+      --line: rgba(226, 240, 244, .15);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 78% 4%, rgba(27, 143, 159, .18), transparent 38rem),
+        var(--bg);
+      color: var(--text);
+      font: 16px/1.65 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    a { color: inherit; }
+    .wrap { width: min(1120px, calc(100% - 40px)); margin-inline: auto; }
+    header { padding: 22px 0; }
+    .nav { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+    .brand { display:flex; align-items:center; gap:12px; text-decoration:none; font-weight:750; letter-spacing:.03em; }
+    .brand img { width:42px; height:42px; border-radius:12px; }
+    .nav-links { display:flex; gap:22px; color:var(--muted); font-size:.94rem; }
+    .nav-links a { text-decoration:none; }
+    .nav-links a:hover, footer a:hover { color:var(--mint); }
+    .hero { display:grid; grid-template-columns:1.12fr .88fr; align-items:center; gap:52px; padding:64px 0 76px; }
+    .eyebrow { color:var(--mint); text-transform:uppercase; letter-spacing:.15em; font-size:.78rem; font-weight:750; }
+    h1 { font-size:clamp(2.7rem, 6vw, 5rem); letter-spacing:-.055em; line-height:1.02; margin:14px 0 20px; }
+    .lead { color:var(--muted); font-size:clamp(1.1rem, 2vw, 1.3rem); max-width:630px; }
+    .actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:28px; }
+    .button { display:inline-flex; align-items:center; justify-content:center; gap:9px; padding:12px 18px; border:1px solid var(--line); border-radius:12px; text-decoration:none; font-weight:700; transition:transform .15s, background .15s; }
+    .button:hover { transform:translateY(-2px); }
+    .button.primary { background:var(--mint); color:#10242b; border-color:var(--mint); }
+    .button.secondary { background:rgba(255,255,255,.04); }
+    .hero-art { position:relative; }
+    .hero-art img { display:block; width:100%; border-radius:20px; box-shadow:0 28px 80px rgba(0,0,0,.36); }
+    .hero-art:after { content:""; position:absolute; inset:0; border:1px solid rgba(255,255,255,.12); border-radius:20px; pointer-events:none; }
+    .facts { display:flex; flex-wrap:wrap; gap:10px 22px; color:var(--muted); margin-top:25px; font-size:.92rem; }
+    .facts span:before { content:""; display:inline-block; width:7px; height:7px; margin:0 9px 2px 0; border-radius:50%; background:var(--teal); }
+    section { padding:64px 0; border-top:1px solid var(--line); }
+    .section-heading { max-width:680px; margin-bottom:30px; }
+    h2 { margin:0 0 10px; font-size:clamp(1.8rem, 3vw, 2.6rem); letter-spacing:-.035em; line-height:1.15; }
+    .section-heading p, .muted { color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+    .card { background:linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.018)); border:1px solid var(--line); border-radius:16px; padding:22px; }
+    .card .icon { color:var(--mint); font-size:1.35rem; }
+    h3 { margin:9px 0 6px; font-size:1.08rem; }
+    .card p { color:var(--muted); margin:0; font-size:.95rem; }
+    .showcase { display:grid; grid-template-columns:.8fr 1.2fr; gap:40px; align-items:center; }
+    .showcase-copy p { color:var(--muted); }
+    .screens { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+    .screens img { width:100%; height:auto; border:1px solid var(--line); border-radius:16px; box-shadow:0 16px 48px rgba(0,0,0,.26); }
+    .screens img:first-child { margin-top:28px; }
+    .source-box { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:28px; }
+    .source-box p { color:var(--muted); }
+    .source-links { display:flex; flex-wrap:wrap; gap:12px 20px; }
+    .source-links a { color:var(--mint); }
+    footer { padding:30px 0 42px; color:var(--muted); font-size:.9rem; }
+    .footer-row { display:flex; justify-content:space-between; gap:18px; flex-wrap:wrap; }
+    footer a { text-decoration:none; }
+    @media (max-width:760px) {
+      .wrap { width:min(100% - 28px, 560px); }
+      .nav-links { gap:12px; font-size:.85rem; }
+      .hero { grid-template-columns:1fr; gap:30px; padding:42px 0 54px; }
+      .hero-art { max-width:560px; }
+      .grid { grid-template-columns:1fr 1fr; }
+      .showcase { grid-template-columns:1fr; gap:25px; }
+      section { padding:48px 0; }
+    }
+    @media (max-width:480px) {
+      .nav-links a:nth-child(2) { display:none; }
+      .grid { grid-template-columns:1fr; }
+      .screens { gap:9px; }
+      .button { width:100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior:auto; }
+      *, *:before, *:after { transition:none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <nav class="nav" aria-label="Main navigation">
+      <a class="brand" href="#top">
+        <img src="release/icon-512.png" alt="">
+        <span>IRVISUV SPEC</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#data">Data &amp; sources</a>
+        <a href="https://github.com/physicsnik/UVVIS">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <div class="wrap hero">
+      <div>
+        <div class="eyebrow">Offline spectral atlas for Android</div>
+        <h1>Atmospheric spectra,<br><span style="color:var(--mint)">at your fingertips.</span></h1>
+        <p class="lead">Explore quantitative UV/Vis and infrared absorption spectra for atmospheric and environmental molecules. Search, plot, compare, and analyze — with reference data available offline.</p>
+        <div class="actions">
+          <a class="button primary" href="https://play.google.com/store/apps/details?id=com.xx.uvvis" aria-label="Get IRVISUV Spec on Google Play">▶ &nbsp;Google Play</a>
+          <a class="button secondary" href="https://github.com/physicsnik/UVVIS/releases/latest">View latest release&nbsp; ↗</a>
+        </div>
+        <div class="facts">
+          <span>Offline-first database</span>
+          <span>UV/Vis and IR</span>
+          <span>Open source</span>
+        </div>
+      </div>
+      <div class="hero-art">
+        <img src="release/feature-graphic-1024x500.png" alt="IRVISUV spectral atlas banner with a visible spectrum">
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="section-heading">
+          <div class="eyebrow">Made for scientific exploration</div>
+          <h2>Find a spectrum. Understand the signal.</h2>
+          <p>Move from reference data to useful analysis in a few taps, whether you are online or in the field.</p>
+        </div>
+        <div class="grid">
+          <article class="card"><div class="icon" aria-hidden="true">⌕</div><h3>Search the atlas</h3><p>Look up molecules by formula, species name, CAS number, author, or source. Filter by UV/Vis, IR, family, and spectral band.</p></article>
+          <article class="card"><div class="icon" aria-hidden="true">∿</div><h3>Inspect interactive plots</h3><p>Switch wavelength and wavenumber units, use linear or logarithmic scaling, inspect values, and review automatically detected peaks.</p></article>
+          <article class="card"><div class="icon" aria-hidden="true">J</div><h3>Explore photolysis</h3><p>Estimate photolysis rates and lifetimes with a local quantum yield, reference flux scaling, and wavelength contribution breakdown.</p></article>
+          <article class="card"><div class="icon" aria-hidden="true">⇄</div><h3>Compare measurements</h3><p>Overlay spectra, normalize peaks, compare shared wavelength ranges, integrate bands, and share batch reports.</p></article>
+          <article class="card"><div class="icon" aria-hidden="true">▤</div><h3>Import and export</h3><p>Import ASCII, CSV, and JCAMP-DX spectra. Share plotted results and export data as CSV or JCAMP-DX.</p></article>
+          <article class="card"><div class="icon" aria-hidden="true">⌁</div><h3>Keep your research organized</h3><p>Save named spectrum collections, revisit related measurements, and share source-attributed plots and citations.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="wrap showcase">
+        <div class="showcase-copy">
+          <div class="eyebrow">A closer look</div>
+          <h2>Reference data with the tools around it.</h2>
+          <p>Browse the offline catalog, open a molecule, inspect the spectrum, and move between the plot, analysis, and raw data table.</p>
+          <p class="muted">Designed as a native Android app with automatic, light, and dark theme modes.</p>
+          <a class="button secondary" href="https://github.com/physicsnik/UVVIS">Explore the source&nbsp; ↗</a>
+        </div>
+        <div class="screens">
+          <img src="release/play-main.png" alt="IRVISUV Spec offline spectrum list with search and category filters" loading="lazy">
+          <img src="release/play-detail.png" alt="IRVISUV Spec spectrum detail with interactive plot and peak analysis" loading="lazy">
+        </div>
+      </div>
+    </section>
+
+    <section id="data">
+      <div class="wrap">
+        <div class="source-box">
+          <div class="eyebrow">Data and provenance</div>
+          <h2>Built around traceable reference spectra.</h2>
+          <p>IRVISUV Spec includes offline datasets from the MPI-Mainz UV/VIS Spectral Atlas and NIST Chemistry WebBook. Source information is retained in the app, and records link back to the original material where available.</p>
+          <p>Atlas datasets are distributed under CC BY 4.0. Please consult the source record and the app repository for dataset details, attribution, and contribution information.</p>
+          <div class="source-links">
+            <a href="https://www.uv-vis-spectral-atlas-mainz.org/uvvis/">MPI-Mainz UV/VIS Atlas ↗</a>
+            <a href="https://webbook.nist.gov/chemistry/">NIST Chemistry WebBook ↗</a>
+            <a href="https://zenodo.org/records/6951">Frozen Atlas snapshot ↗</a>
+            <a href="https://doi.org/10.5194/essd-5-365-2013">Atlas publication ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-heading">
+          <div class="eyebrow">Get started</div>
+          <h2>Take the spectral atlas with you.</h2>
+          <p>Install IRVISUV Spec on Android or browse the source code and release notes on GitHub.</p>
+        </div>
+        <div class="actions">
+          <a class="button primary" href="https://play.google.com/store/apps/details?id=com.xx.uvvis">Get it on Google Play&nbsp; ↗</a>
+          <a class="button secondary" href="https://github.com/physicsnik/UVVIS/releases">Browse releases&nbsp; ↗</a>
+          <a class="button secondary" href="https://github.com/physicsnik/UVVIS/issues">Report an issue&nbsp; ↗</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-row">
+      <span>© IRVISUV Spec · Open source scientific software</span>
+      <span><a href="release/privacy-policy.md">Privacy</a> &nbsp;·&nbsp; <a href="release/terms-of-service.md">Terms</a> &nbsp;·&nbsp; <a href="mailto:physicsnik@gmail.com">Contact</a></span>
+    </div>
+    <div class="wrap" style="margin-top:12px">The app is a research aid. Consult original sources when citing or using individual datasets.</div>
+  </footer>
+</body>
+</html>
