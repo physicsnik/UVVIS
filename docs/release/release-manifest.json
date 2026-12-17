@@ -1,0 +1,12 @@
+{
+  "applicationId": "com.xx.uvvis",
+  "versionCode": 5,
+  "versionName": "1.1.3",
+  "track": "internal",
+  "minSdk": 26,
+  "compileSdk": 36,
+  "targetSdk": 36,
+  "bundle": "IRVISUV-1.1.3-aab-5.aab",
+  "sha256": "7D9E61BDB81D3FD7E35DC257F360FB5548861A33EDC123A8E481C0642E62B25D",
+  "supportEmail": "physicsnik@gmail.com"
+}
