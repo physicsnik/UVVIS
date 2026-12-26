@@ -134,7 +134,12 @@ fun AtlasApp(vm: MainViewModel) {
     }
 
     MaterialTheme(colorScheme = colorScheme) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+        ) {
             AdBannerBar()
             Scaffold(
                 topBar = {

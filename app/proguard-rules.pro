@@ -5,5 +5,5 @@
     <init>();
 }
 -keep class * extends androidx.room.RoomDatabase
--keep class ch.psi.uvvis.data.** { *; }
+-keep class com.xx.uvvis.data.** { *; }
 -dontwarn androidx.room.paging.**
