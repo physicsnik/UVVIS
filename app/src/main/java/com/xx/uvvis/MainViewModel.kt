@@ -35,6 +35,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val selectedId = MutableStateFlow<Long?>(null)
     val message = MutableStateFlow<String?>(null)
     val isLoading = MutableStateFlow(false)
+    val areAdsEnabled = MutableStateFlow(preferences.getBoolean("areAdsEnabled", true))
+
+    fun toggleAds() {
+        val newState = !areAdsEnabled.value
+        areAdsEnabled.value = newState
+        preferences.edit().putBoolean("areAdsEnabled", newState).apply()
+        message.value = if (newState) "Ad banner enabled" else "Ad banner disabled"
+    }
 
     val count: StateFlow<Int> = dao.count()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)

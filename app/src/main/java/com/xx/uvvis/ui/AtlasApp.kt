@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -133,6 +134,10 @@ fun AtlasApp(vm: MainViewModel) {
         )
     }
 
+    val areAdsEnabled by vm.areAdsEnabled.collectAsState()
+    var titleClickCount by remember { mutableIntStateOf(0) }
+    var lastClickTime by remember { mutableLongStateOf(0L) }
+
     MaterialTheme(colorScheme = colorScheme) {
         Column(
             modifier = Modifier
@@ -140,12 +145,32 @@ fun AtlasApp(vm: MainViewModel) {
                 .background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
         ) {
-            AdBannerBar()
+            if (areAdsEnabled) {
+                AdBannerBar()
+            }
             Scaffold(
                 topBar = {
                 TopAppBar(
                     title = {
-                        Column {
+                        Column(
+                            modifier = Modifier.clickable(
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                val now = System.currentTimeMillis()
+                                if (now - lastClickTime < 2500) {
+                                    titleClickCount++
+                                } else {
+                                    titleClickCount = 1
+                                }
+                                lastClickTime = now
+
+                                if (titleClickCount >= 5) {
+                                    titleClickCount = 0
+                                    vm.toggleAds()
+                                }
+                            }
+                        ) {
                             Text(
                                 text = if (selectedSpectrum != null) selectedSpectrum!!.formula else "IRVISUV Spec",
                                 fontWeight = FontWeight.Bold,
